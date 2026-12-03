@@ -1,0 +1,37 @@
+import os
+
+import psycopg2
+from dotenv import load_dotenv
+from flask import Flask, jsonify
+
+from db import get_db_connection
+
+load_dotenv()
+
+
+def create_app():
+    app = Flask(__name__)
+    app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY")
+
+    @app.get("/health")
+    def health():
+        try:
+            with get_db_connection() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT 1")
+                    cursor.fetchone()
+        except (psycopg2.Error, RuntimeError):
+            app.logger.exception("Database health check failed")
+            return jsonify(status="error", database="unavailable"), 503
+
+        return jsonify(status="ok", database="connected")
+
+    return app
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    app.run(debug=debug)
