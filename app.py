@@ -2,9 +2,10 @@ import os
 
 import psycopg2
 from dotenv import load_dotenv
-from flask import Flask, jsonify
+from flask import Flask, jsonify, render_template
 
 from db import get_db_connection
+from repositories import users as user_repo
 
 load_dotenv()
 
@@ -25,6 +26,16 @@ def create_app():
             return jsonify(status="error", database="unavailable"), 503
 
         return jsonify(status="ok", database="connected")
+
+    @app.get("/users")
+    def users():
+        # First page that reads data with raw SQL ("User" JOIN Role).
+        try:
+            rows = user_repo.list_users(limit=50)
+        except (psycopg2.Error, RuntimeError):
+            app.logger.exception("Could not load users")
+            return "Database unavailable", 503
+        return render_template("users.html", users=rows)
 
     return app
 
