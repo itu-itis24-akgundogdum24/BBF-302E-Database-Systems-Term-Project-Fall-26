@@ -10,7 +10,7 @@ import sys
 
 SEED_SCRIPTS = [
     "seed_users.py",     # Giray: Role and "User"
-    # Mehmet Ali: Category, Brand, Season   -> add your file here
+    "load_reference_data.py",  # Mehmet Ali: Category, Brand, Season
     "03_colors_occasions.py",  # Hasan: Color and Occasion
     "04_clothing_items.py",    # Hasan: ClothingItem
     "05_outfits.py",     # Yusuf: Outfit and OutfitItem

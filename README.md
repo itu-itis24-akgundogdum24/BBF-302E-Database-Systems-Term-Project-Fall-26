@@ -107,6 +107,23 @@ dataset, put `styles.csv` at `seed/styles.csv` and (optionally) the `images/`
 folder at `seed/images/`. Both are ignored by Git. Then run the seed scripts
 in order (Category, Brand and Season must be loaded before the items):
 
+## Category, Brand and Season (Mehmet Ali Türkoğlu)
+
+The `schema/02_category.sql`, `schema/02_brand.sql`, and `schema/02_season.sql`
+files define the reference tables. They must be created after Role/User and
+before ClothingItem. PostgreSQL 15 or newer is required for the Category
+constraint `UNIQUE NULLS NOT DISTINCT`.
+
+The reference-data seed uses the shared `seed/kaggle_styles.py` reader. It
+loads Apparel, Footwear, Accessories and their subcategories, up to 80 common
+brands, and the four standard seasons (mapping Fall to Autumn). It can be
+rerun safely.
+
+Parameterized Category and Brand CRUD helpers are in `queries/catalog.py`;
+deactivation uses `is_active = FALSE`. Q-01 is in
+`queries/wardrobe_summary.sql` and is executed by
+`queries.wardrobe.get_wardrobe_summary(connection, user_id)`.
+
 ```powershell
 python seed/run_all.py
 ```
