@@ -105,7 +105,7 @@ Data: download the Kaggle
 [Fashion Product Images (Small)](https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-small)
 dataset, put `styles.csv` at `seed/styles.csv` and (optionally) the `images/`
 folder at `seed/images/`. Both are ignored by Git. Then run the seed scripts
-in order (Category, Brand and Season must be loaded before the items):
+in order; Category, Brand, and Season must be loaded before ClothingItem.
 
 ## Category, Brand and Season (Mehmet Ali Türkoğlu)
 
@@ -143,3 +143,8 @@ mode is off.
 ```powershell
 python -m unittest -v
 ```
+
+For direct `psql` demonstrations, connect to the database and run
+`\i queries/category_active_list.sql` for a category listing or
+`\i queries/catalog_crud_demo.sql` for Category and Brand CRUD. The CRUD demo
+rolls back its transaction so it leaves no test rows behind.

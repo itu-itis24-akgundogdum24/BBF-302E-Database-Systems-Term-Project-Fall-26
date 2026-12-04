@@ -14,7 +14,7 @@ SEED_SCRIPTS = [
     "03_colors_occasions.py",  # Hasan: Color and Occasion
     "04_clothing_items.py",    # Hasan: ClothingItem
     "05_outfits.py",     # Yusuf: Outfit and OutfitItem
-    # Mehmet A.: OutfitPlan and WearLog     -> add your file here
+    # Add the OutfitPlan and WearLog seed here after that module is merged.
 ]
 
 seed_folder = os.path.dirname(os.path.abspath(__file__))

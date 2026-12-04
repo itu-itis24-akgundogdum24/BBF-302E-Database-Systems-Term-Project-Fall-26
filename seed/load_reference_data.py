@@ -1,5 +1,4 @@
 import argparse
-import csv
 import logging
 import re
 import sys
@@ -12,11 +11,15 @@ sys.path.insert(0, str(PROJECT_ROOT))
 load_dotenv(PROJECT_ROOT / ".env")
 
 from db import get_db_connection
+from seed.kaggle_styles import (  # noqa: E402
+    CLOTHING_MASTER_CATEGORIES,
+    SEASONS,
+    normalize_season,
+    read_styles,
+)
 
 LOGGER = logging.getLogger(__name__)
-ALLOWED_MASTER_CATEGORIES = {"Apparel", "Footwear", "Accessories"}
-SEASONS = ("Autumn", "Spring", "Summer", "Winter")
-SEASON_ALIASES = {"fall": "Autumn"}
+ALLOWED_MASTER_CATEGORIES = set(CLOTHING_MASTER_CATEGORIES)
 MAX_SEEDED_BRANDS = 80
 GENDER_MARKERS = re.compile(
     r"\b(?:men'?s?|women'?s?|male|female|boys?|girls?|kids?|unisex)\b",
@@ -38,56 +41,25 @@ def extract_brand(product_display_name):
     return brand or None
 
 
-def normalize_season(season):
-    season = season.strip()
-    return SEASON_ALIASES.get(season.casefold(), season.title())
-
-
 def load_reference_data(styles_csv):
     category_pairs = set()
     brands = {}
-    source_seasons = set()
     skipped_brand_titles = 0
 
-    with Path(styles_csv).open("r", encoding="utf-8-sig", newline="") as source:
-        reader = csv.DictReader(source)
-        required_columns = {
-            "masterCategory",
-            "subCategory",
-            "season",
-            "productDisplayName",
-        }
-        missing_columns = required_columns.difference(reader.fieldnames or ())
-        if missing_columns:
-            raise ValueError(
-                "styles.csv is missing required columns: "
-                + ", ".join(sorted(missing_columns))
-            )
+    for row in read_styles(styles_csv):
+        if row.master_category not in ALLOWED_MASTER_CATEGORIES:
+            continue
 
-        for row in reader:
-            master_category = (row["masterCategory"] or "").strip()
-            sub_category = (row["subCategory"] or "").strip()
-            if master_category in ALLOWED_MASTER_CATEGORIES:
-                category_pairs.add((master_category, sub_category or None))
+        category_pairs.add((row.master_category, row.sub_category))
 
-                brand = extract_brand(row["productDisplayName"])
-                if brand:
-                    key = brand.casefold()
-                    if key not in brands:
-                        brands[key] = [brand, 0]
-                    brands[key][1] += 1
-                elif row["productDisplayName"]:
-                    skipped_brand_titles += 1
-
-            season = (row["season"] or "").strip()
-            if season:
-                source_seasons.add(normalize_season(season))
-
-    unknown_seasons = source_seasons.difference(SEASONS)
-    if unknown_seasons:
-        LOGGER.warning(
-            "Ignoring unrecognized seasons: %s", ", ".join(sorted(unknown_seasons))
-        )
+        brand = extract_brand(row.display_name)
+        if brand:
+            key = brand.casefold()
+            if key not in brands:
+                brands[key] = [brand, 0]
+            brands[key][1] += 1
+        elif row.display_name:
+            skipped_brand_titles += 1
 
     most_common_brands = sorted(
         brands.values(), key=lambda candidate: (-candidate[1], candidate[0].casefold())
