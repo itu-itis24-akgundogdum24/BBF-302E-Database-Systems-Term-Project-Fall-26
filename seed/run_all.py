@@ -11,7 +11,8 @@ import sys
 SEED_SCRIPTS = [
     "seed_users.py",     # Giray: Role and "User"
     # Mehmet Ali: Category, Brand, Season   -> add your file here
-    # Hasan: Color, Occasion, ClothingItem  -> add your file here
+    "03_colors_occasions.py",  # Hasan: Color and Occasion
+    "04_clothing_items.py",    # Hasan: ClothingItem
     "05_outfits.py",     # Yusuf: Outfit and OutfitItem
     # Mehmet A.: OutfitPlan and WearLog     -> add your file here
 ]

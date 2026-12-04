@@ -1,0 +1,9 @@
+{% extends "items/layout.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block content %}
+<div class="card" style="padding: 32px; max-width: 560px;">
+  <h1>{{ {401: 'Please log in', 403: 'Access denied', 404: 'Not found', 503: 'Service unavailable'}.get(code, 'Error') }}</h1>
+  <p class="sub">{{ message }}</p>
+  <a class="btn" href="{{ url_for('items.list_items') }}">Go to my wardrobe</a>
+</div>
+{% endblock %}

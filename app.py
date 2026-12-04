@@ -6,6 +6,7 @@ from flask import Flask, jsonify, render_template
 
 from db import get_db_connection
 from repositories import users as user_repo
+from routes.items import items_bp
 
 load_dotenv()
 
@@ -36,6 +37,9 @@ def create_app():
             app.logger.exception("Could not load users")
             return "Database unavailable", 503
         return render_template("users.html", users=rows)
+
+    # Wardrobe items and color palette (Hasan): routes/items.py
+    app.register_blueprint(items_bp)
 
     return app
 

@@ -71,6 +71,12 @@ HTTP 503 when the database connection check fails.
 |-------|-------------|
 | `GET /health` | Database connection check (200 / 503) |
 | `GET /users` | Latest 50 users with their roles (`"User" JOIN Role`, raw SQL) |
+| `GET /items` | The logged-in user's wardrobe with filters, sorting and paging (Q-02) |
+| `GET, POST /items/new` | Add a clothing item with an optional photo |
+| `GET /items/<id>` | Item details |
+| `GET, POST /items/<id>/edit` | Edit an item / replace or remove its photo |
+| `GET, POST /items/<id>/delete` | Confirm and delete an item (lists the outfits that contain it) |
+| `GET, POST /colors` | Color palette with usage statistics (Q-08); moderators add, edit and deactivate colors, admins delete unused ones |
 
 ## Project layout
 
@@ -81,6 +87,39 @@ HTTP 503 when the database connection check fails.
 | `repositories/` | Data-access functions (parameterized raw SQL) used by the routes |
 | `seed/` | Sample-data scripts |
 | `templates/` | Jinja templates |
+
+## Wardrobe items and color palette (Hasan Basri Ayvat)
+
+| File | Contents |
+|------|----------|
+| `schema/03_color_occasion.sql`, `schema/04_clothing_item.sql` | Color, Occasion and ClothingItem tables |
+| `seed/kaggle_styles.py` | Shared helper that reads and cleans the Kaggle `styles.csv` (anyone can import it) |
+| `seed/03_colors_occasions.py` | Color (from `baseColour`, hand-picked hex codes) and Occasion (from `usage`) |
+| `seed/04_clothing_items.py` | About 8,500 sampled items; `demo_user` gets 1,000 items as the NFR-3 stress test |
+| `repositories/clothing_items.py`, `repositories/colors.py` | Parameterized raw SQL used by the pages |
+| `routes/items.py`, `templates/items/` | The `/items` and `/colors` pages (Flask blueprint) |
+| `crud/hasan_crud.sql` | ClothingItem / Color / Occasion CRUD with example values |
+| `queries/q02_wardrobe_search.sql`, `queries/q08_color_usage.sql` | Q-02 and Q-08 |
+
+Data: download the Kaggle
+[Fashion Product Images (Small)](https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-small)
+dataset, put `styles.csv` at `seed/styles.csv` and (optionally) the `images/`
+folder at `seed/images/`. Both are ignored by Git. Then run the seed scripts
+in order (Category, Brand and Season must be loaded before the items):
+
+```powershell
+python seed/run_all.py
+```
+
+The item seed copies the photos of the sampled products to
+`static/uploads/items/`; uploaded photos are stored there too (also ignored by
+Git). Without `seed/images/` the pages show a "No photo" placeholder.
+
+Login: the pages read `session["user_id"]` and `session["role"]` (role name),
+which the login page will set. Until it exists, add `DEV_USER_ID=3` to `.env`
+(3 = `demo_user`, 2 = `demo_moderator`, 1 = `demo_admin`) and run with
+`FLASK_DEBUG=true` to act as that user. The shortcut is ignored when debug
+mode is off.
 
 ## Tests
 

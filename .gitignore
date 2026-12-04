@@ -6,3 +6,6 @@ __pycache__/
 *.log
 instance/
 seed/styles.csv
+seed/images/
+static/uploads/
+.DS_Store

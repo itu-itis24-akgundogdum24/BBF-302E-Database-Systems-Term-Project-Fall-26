@@ -1,0 +1,120 @@
+{% extends "items/layout.html" %}
+{% block title %}Color palette{% endblock %}
+{% block head %}
+<style>
+  .stats { display: flex; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .stat { padding: 12px 16px; min-width: 150px; }
+  .stat .value { font-size: 22px; font-weight: 700; }
+  .stat .label { color: var(--muted); font-size: 13px; }
+  .add { padding: 16px; display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 18px; }
+  .add > div { min-width: 160px; }
+  input[type=color] { width: 48px; height: 36px; padding: 2px; border: 1px solid #cfd4dc;
+                      border-radius: 8px; background: #fff; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); background: #fafbfc; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .big-swatch { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); }
+  .bar { height: 8px; background: #eef0f3; border-radius: 99px; min-width: 110px; overflow: hidden; }
+  .bar span { display: block; height: 100%; border-radius: 99px; }
+  .badge { font-size: 12px; border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
+  .badge.unused { background: var(--accent-soft); color: var(--accent); }
+  .badge.inactive { background: #f2f4f7; color: var(--muted); }
+  tr.is-inactive td { color: var(--muted); }
+  .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .actions form { margin: 0; }
+  details summary { cursor: pointer; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details .edit-form { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+  details .edit-form input[type=text] { width: 150px; }
+</style>
+{% endblock %}
+{% block content %}
+<h1>Color palette</h1>
+<p class="sub">Shared colors offered in the item form, with how many items and users use each one (Q-08).
+  Unused colors are candidates for deactivation or deletion.</p>
+
+<div class="stats">
+  <div class="card stat"><div class="value">{{ colors|length }}</div><div class="label">colors</div></div>
+  <div class="card stat"><div class="value">{{ colors|selectattr('is_active')|list|length }}</div><div class="label">active</div></div>
+  <div class="card stat"><div class="value">{{ '{:,}'.format(total_items) }}</div><div class="label">items with a color</div></div>
+  <div class="card stat"><div class="value">{{ unused_count }}</div><div class="label">unused colors</div></div>
+</div>
+
+{% if errors.edit %}<div class="flash error">{{ errors.edit }}</div>{% endif %}
+
+<form class="card add" method="post" action="{{ url_for('items.color_palette') }}">
+  <div class="{{ 'has-error' if errors.name }}">
+    <label for="new-name">New color name</label>
+    <input type="text" id="new-name" name="name" maxlength="40" required value="{{ new_color.name or '' }}"
+           placeholder="e.g. Sky Blue">
+    {% if errors.name %}<div class="error-text">{{ errors.name }}</div>{% endif %}
+  </div>
+  <div class="{{ 'has-error' if errors.hex_code }}">
+    <label for="new-hex">Hex code</label>
+    <input type="color" id="new-hex" name="hex_code" value="{{ new_color.hex_code or '#87CEEB' }}">
+    {% if errors.hex_code %}<div class="error-text">{{ errors.hex_code }}</div>{% endif %}
+  </div>
+  <button class="btn primary" type="submit">Add color</button>
+</form>
+
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th></th><th>Color</th><th>Hex</th><th class="num">Items</th><th class="num">Users</th>
+        <th>Share of items</th><th>Status</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% set max_count = (colors|map(attribute='item_count')|max) if colors else 0 %}
+      {% for color in colors %}
+      <tr class="{{ '' if color.is_active else 'is-inactive' }}">
+        <td><div class="big-swatch" style="background: {{ color.hex_code }}"></div></td>
+        <td><strong>{{ color.name }}</strong></td>
+        <td><code>{{ color.hex_code }}</code></td>
+        <td class="num">{{ '{:,}'.format(color.item_count) }}</td>
+        <td class="num">{{ color.user_count }}</td>
+        <td>
+          <div class="bar" title="{{ color.item_share_pct or 0 }}%">
+            <span style="width: {{ (100 * color.item_count / max_count) if max_count else 0 }}%;
+                         background: {{ color.hex_code }};"></span>
+          </div>
+          <span class="muted" style="font-size: 12px">{{ color.item_share_pct or 0 }}%</span>
+        </td>
+        <td>
+          {% if not color.is_active %}<span class="badge inactive">inactive</span>
+          {% elif color.item_count == 0 %}<span class="badge unused">unused</span>
+          {% else %}<span class="muted">active</span>{% endif %}
+        </td>
+        <td>
+          <div class="actions">
+            <details>
+              <summary class="btn small">Edit</summary>
+              <form class="edit-form" method="post" action="{{ url_for('items.edit_color', color_id=color.color_id) }}">
+                <input type="text" name="name" value="{{ color.name }}" maxlength="40" required aria-label="Color name">
+                <input type="color" name="hex_code" value="{{ color.hex_code }}" aria-label="Hex code">
+                <button class="btn small primary" type="submit">Save</button>
+              </form>
+            </details>
+            <form method="post" action="{{ url_for('items.set_color_active', color_id=color.color_id) }}">
+              <input type="hidden" name="is_active" value="{{ '0' if color.is_active else '1' }}">
+              <button class="btn small" type="submit">{{ 'Deactivate' if color.is_active else 'Activate' }}</button>
+            </form>
+            {% if is_admin and color.item_count == 0 %}
+            <form method="post" action="{{ url_for('items.delete_color', color_id=color.color_id) }}"
+                  onsubmit='return confirm({{ ("Delete " ~ color.name ~ " permanently?")|tojson }});'>
+              <button class="btn small danger" type="submit">Delete</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="muted">No colors yet. Run <code>python seed/03_colors_occasions.py</code>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
