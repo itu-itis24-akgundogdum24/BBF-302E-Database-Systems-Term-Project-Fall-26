@@ -1,0 +1,121 @@
+{% extends "items/layout.html" %}
+{% block title %}{{ 'Add item' if mode == 'create' else 'Edit item' }}{% endblock %}
+{% block head %}
+<style>
+  form.item-form { padding: 20px; display: grid; gap: 16px; grid-template-columns: 1fr 1fr; max-width: 760px; }
+  form.item-form .full { grid-column: 1 / -1; }
+  .color-row { display: flex; gap: 8px; align-items: center; }
+  .color-row .swatch { width: 30px; height: 30px; flex: none; border-radius: 8px; }
+  .current-photo { display: flex; gap: 14px; align-items: center; }
+  .current-photo .photo { width: 90px; height: 90px; border-radius: 8px; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .buttons { display: flex; gap: 8px; }
+  @media (max-width: 640px) { form.item-form { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+{% macro error(field) %}{% if errors[field] %}<div class="error-text">{{ errors[field] }}</div>{% endif %}{% endmacro %}
+{% macro select(field, label, required=True, empty='Choose…') %}
+  <div class="{{ 'has-error' if errors[field] }}">
+    <label for="{{ field }}">{{ label }}{{ '' if required else ' (optional)' }}</label>
+    <select id="{{ field }}" name="{{ field }}" {{ 'required' if required }}>
+      <option value="">{{ empty }}</option>
+      {% for option in options[field] %}
+        <option value="{{ option.id }}" {% if option.hex_code %}data-hex="{{ option.hex_code }}"{% endif %}
+                {{ 'selected' if values.get(field)|string == option.id|string }}>{{ option.label }}</option>
+      {% endfor %}
+    </select>
+    {{ error(field) }}
+  </div>
+{% endmacro %}
+
+<h1>{{ 'Add a clothing item' if mode == 'create' else 'Edit item' }}</h1>
+<p class="sub">{{ 'Fields marked optional can be left empty.' if mode == 'create' else item.name }}</p>
+
+{% if errors %}<div class="flash error">Please correct the highlighted fields.</div>{% endif %}
+
+<form class="card item-form" method="post" enctype="multipart/form-data" novalidate
+      action="{{ url_for('items.create_item') if mode == 'create' else url_for('items.edit_item', item_id=item.item_id) }}">
+  <div class="full {{ 'has-error' if errors.name }}">
+    <label for="name">Name</label>
+    <input type="text" id="name" name="name" maxlength="100" required
+           value="{{ values.get('name') or '' }}" placeholder="e.g. Blue slim fit shirt">
+    {{ error('name') }}
+  </div>
+
+  {{ select('category_id', 'Category') }}
+  {{ select('brand_id', 'Brand', required=False, empty='No brand') }}
+
+  <div class="{{ 'has-error' if errors.color_id }}">
+    <label for="color_id">Color</label>
+    <div class="color-row">
+      <span class="swatch" id="color-preview"></span>
+      <select id="color_id" name="color_id" required>
+        <option value="">Choose…</option>
+        {% for option in options.color_id %}
+          <option value="{{ option.id }}" data-hex="{{ option.hex_code }}"
+                  {{ 'selected' if values.get('color_id')|string == option.id|string }}>{{ option.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {{ error('color_id') }}
+  </div>
+  {{ select('season_id', 'Season') }}
+  {{ select('occasion_id', 'Occasion') }}
+
+  <div class="{{ 'has-error' if errors.size }}">
+    <label for="size">Size (optional)</label>
+    <input type="text" id="size" name="size" maxlength="10" value="{{ values.get('size') or '' }}"
+           placeholder="e.g. M, 42, 32">
+    {{ error('size') }}
+  </div>
+  <div class="{{ 'has-error' if errors.purchase_date }}">
+    <label for="purchase_date">Purchase date (optional)</label>
+    <input type="date" id="purchase_date" name="purchase_date"
+           value="{{ values.get('purchase_date') or '' }}" max="{{ today or '' }}">
+    {{ error('purchase_date') }}
+  </div>
+  <div class="{{ 'has-error' if errors.price }}">
+    <label for="price">Price (optional)</label>
+    <input type="number" id="price" name="price" min="0" step="0.01"
+           value="{{ values.get('price') if values.get('price') is not none else '' }}" placeholder="0.00">
+    {{ error('price') }}
+  </div>
+
+  <div class="full {{ 'has-error' if errors.photo }}">
+    <label for="photo">Photo (optional)</label>
+    {% if item and item.image_path %}
+    <div class="current-photo">
+      <div class="photo">
+        <img src="{{ url_for('static', filename=item.image_path) }}" alt=""
+             onerror="this.parentNode.classList.add('nophoto'); this.remove();">
+      </div>
+      <label style="font-weight: 400"><input type="checkbox" name="remove_photo" value="1"> Remove this photo</label>
+    </div>
+    <div class="hint">Choose a new file below to replace it.</div>
+    {% endif %}
+    <input type="file" id="photo" name="photo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+    <div class="hint">JPG, PNG or WEBP, at most 5 MB.</div>
+    {{ error('photo') }}
+  </div>
+
+  <div class="full buttons">
+    <button class="btn primary" type="submit">{{ 'Add item' if mode == 'create' else 'Save changes' }}</button>
+    <a class="btn" href="{{ url_for('items.list_items') if mode == 'create' else url_for('items.item_detail', item_id=item.item_id) }}">Cancel</a>
+  </div>
+</form>
+
+<script>
+  // Show the selected color next to the drop-down.
+  (function () {
+    var select = document.getElementById('color_id');
+    var preview = document.getElementById('color-preview');
+    function update() {
+      var option = select.options[select.selectedIndex];
+      preview.style.background = (option && option.dataset.hex) || 'transparent';
+    }
+    select.addEventListener('change', update);
+    update();
+  })();
+</script>
+{% endblock %}

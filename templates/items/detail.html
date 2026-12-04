@@ -1,0 +1,46 @@
+{% extends "items/layout.html" %}
+{% block title %}{{ item.name }}{% endblock %}
+{% block head %}
+<style>
+  .detail { display: grid; grid-template-columns: 340px 1fr; gap: 24px; padding: 20px; }
+  .detail .photo { height: 420px; border-radius: 10px; }
+  dl { display: grid; grid-template-columns: 140px 1fr; gap: 8px 16px; margin: 16px 0 24px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 720px) { .detail { grid-template-columns: 1fr; } .detail .photo { height: 300px; } }
+</style>
+{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('items.list_items') }}">← Back to my wardrobe</a></p>
+<div class="card detail">
+  <div class="photo{{ ' nophoto' if not item.image_path }}">
+    {% if item.image_path %}
+    <img src="{{ url_for('static', filename=item.image_path) }}" alt="Photo of {{ item.name }}"
+         onerror="this.parentNode.classList.add('nophoto'); this.remove();">
+    {% endif %}
+  </div>
+  <div>
+    <h1>{{ item.name }}</h1>
+    <dl>
+      <dt>Category</dt><dd>{{ item.category }}</dd>
+      <dt>Brand</dt><dd>{{ item.brand or 'No brand' }}</dd>
+      <dt>Color</dt><dd><span class="swatch" style="background: {{ item.hex_code }}"></span> {{ item.color }}
+                        <span class="muted">{{ item.hex_code }}</span></dd>
+      <dt>Season</dt><dd>{{ item.season }}</dd>
+      <dt>Occasion</dt><dd>{{ item.occasion }}</dd>
+      <dt>Size</dt><dd>{{ item.size or '—' }}</dd>
+      <dt>Purchase date</dt><dd>{{ item.purchase_date.strftime('%d %b %Y') if item.purchase_date else '—' }}</dd>
+      <dt>Price</dt><dd>{{ '{:,.2f}'.format(item.price) if item.price is not none else '—' }}</dd>
+      <dt>Added</dt><dd>{{ item.created_at.strftime('%d %b %Y') }}</dd>
+      {% if item.updated_at > item.created_at %}
+      <dt>Last edited</dt><dd>{{ item.updated_at.strftime('%d %b %Y, %H:%M') }}</dd>
+      {% endif %}
+    </dl>
+    <div class="buttons">
+      <a class="btn primary" href="{{ url_for('items.edit_item', item_id=item.item_id) }}">Edit</a>
+      <a class="btn" href="{{ url_for('items.delete_item', item_id=item.item_id) }}">Delete</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

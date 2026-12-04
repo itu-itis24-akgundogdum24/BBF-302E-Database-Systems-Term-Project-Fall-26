@@ -1,0 +1,122 @@
+{% extends "items/layout.html" %}
+{% block title %}My wardrobe{% endblock %}
+{% block head %}
+<style>
+  .filters { padding: 16px; display: grid; gap: 12px;
+             grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
+  .filters .wide { grid-column: span 2; }
+  .filters .actions { display: flex; gap: 8px; }
+  .summary { display: flex; justify-content: space-between; align-items: center;
+             margin: 18px 0 12px; flex-wrap: wrap; gap: 8px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .item { overflow: hidden; text-decoration: none; color: inherit; display: flex; flex-direction: column; }
+  .item:hover { border-color: #b8bec9; box-shadow: 0 2px 8px rgba(16,24,40,.06); }
+  .item .photo { height: 210px; }
+  .item .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; flex: 1; }
+  .item .name { font-weight: 600; line-height: 1.3; }
+  .item .meta { color: var(--muted); font-size: 13px; }
+  .item .price { margin-top: auto; padding-top: 6px; font-weight: 600; }
+  .tag { display: inline-block; font-size: 12px; background: #f2f4f7; border-radius: 99px;
+         padding: 1px 8px; margin-right: 4px; }
+  .pager { display: flex; gap: 6px; justify-content: center; margin-top: 22px; flex-wrap: wrap; }
+  .pager span { padding: 7px 10px; color: var(--muted); }
+  .empty { padding: 40px; text-align: center; }
+  @media (max-width: 560px) { .filters .wide { grid-column: auto; } }
+</style>
+{% endblock %}
+{% block content %}
+<h1>My wardrobe</h1>
+<p class="sub">Search and filter your clothing items. Combine any of the filters below.</p>
+
+<form class="card filters" method="get" action="{{ url_for('items.list_items') }}">
+  <div class="wide">
+    <label for="name">Name contains</label>
+    <input type="search" id="name" name="name" value="{{ filters.name }}" placeholder="e.g. shirt">
+  </div>
+  {% set filter_fields = [('category_id', 'Category'), ('brand_id', 'Brand'), ('color_id', 'Color'),
+                          ('season_id', 'Season'), ('occasion_id', 'Occasion')] %}
+  {% for field, label in filter_fields %}
+  <div>
+    <label for="{{ field }}">{{ label }}</label>
+    <select id="{{ field }}" name="{{ field }}">
+      <option value="">All</option>
+      {% for option in options[field] %}
+        <option value="{{ option.id }}" {{ 'selected' if filters[field] == option.id }}>
+          {{ option.label }}{{ ' (all)' if option.is_parent }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endfor %}
+  <div>
+    <label for="sort">Sort by</label>
+    <select id="sort" name="sort">
+      {% for key, label in sort_labels.items() %}
+        <option value="{{ key }}" {{ 'selected' if sort == key }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="actions">
+    <button class="btn primary" type="submit">Filter</button>
+    {% if filtering %}<a class="btn" href="{{ url_for('items.list_items') }}">Clear</a>{% endif %}
+  </div>
+</form>
+
+<div class="summary">
+  <div>
+    <strong>{{ total_count }}</strong> item{{ '' if total_count == 1 else 's' }}{{ ' match your filters' if filtering }}
+    {% if total_value %}<span class="muted">· total value {{ '{:,.2f}'.format(total_value) }}</span>{% endif %}
+  </div>
+  <a class="btn primary" href="{{ url_for('items.create_item') }}">+ Add item</a>
+</div>
+
+{% if items %}
+<div class="grid">
+  {% for item in items %}
+  <a class="card item" href="{{ url_for('items.item_detail', item_id=item.item_id) }}">
+    <div class="photo{{ ' nophoto' if not item.image_path }}">
+      {% if item.image_path %}
+      <img src="{{ url_for('static', filename=item.image_path) }}" alt="" loading="lazy"
+           onerror="this.parentNode.classList.add('nophoto'); this.remove();">
+      {% endif %}
+    </div>
+    <div class="body">
+      <div class="name">{{ item.name }}</div>
+      <div class="meta">{{ item.brand or 'No brand' }} · {{ item.category }}</div>
+      <div class="meta">
+        <span class="swatch" style="background: {{ item.hex_code }}"></span> {{ item.color }}
+      </div>
+      <div><span class="tag">{{ item.season }}</span><span class="tag">{{ item.occasion }}</span>
+        {% if item.size %}<span class="tag">Size {{ item.size }}</span>{% endif %}</div>
+      <div class="price">{{ '{:,.2f}'.format(item.price) if item.price is not none else '—' }}</div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+{% if page_count > 1 %}
+<nav class="pager">
+  {% if page > 1 %}
+    <a class="btn" href="{{ url_for('items.list_items', page=page - 1, **query_args) }}">← Previous</a>
+  {% endif %}
+  <span>Page {{ page }} of {{ page_count }}</span>
+  {% if page < page_count %}
+    <a class="btn" href="{{ url_for('items.list_items', page=page + 1, **query_args) }}">Next →</a>
+  {% endif %}
+</nav>
+{% endif %}
+
+{% else %}
+<div class="card empty">
+  {% if filtering %}
+    <p>No items match these filters.</p>
+    <a class="btn" href="{{ url_for('items.list_items') }}">Clear filters</a>
+  {% elif page > 1 %}
+    <p>This page is empty.</p>
+    <a class="btn" href="{{ url_for('items.list_items') }}">Back to page 1</a>
+  {% else %}
+    <p>Your wardrobe is empty.</p>
+    <a class="btn primary" href="{{ url_for('items.create_item') }}">Add your first item</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
