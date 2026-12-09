@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+  <h1>{{ user.username }}</h1>
+  <p class="sub">
+    <span class="pill {{ user.role_name }}">{{ user.role_name }}</span>
+    &middot; member since {{ user.created_at.strftime('%Y-%m-%d') }}
+    {% if user.last_login_at %}&middot; last login {{ user.last_login_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}
+  </p>
+
+  <div class="row" style="align-items: stretch;">
+    <form method="post" action="{{ url_for('auth.change_email') }}" class="card form-card stack">
+      <h3 style="margin:0">E-mail</h3>
+      <div>
+        <label for="email">E-mail address</label>
+        <input type="email" id="email" name="email" value="{{ user.email }}" maxlength="254" required>
+      </div>
+      <button class="btn primary" type="submit">Save e-mail</button>
+    </form>
+
+    <form method="post" action="{{ url_for('auth.change_password') }}" class="card form-card stack">
+      <h3 style="margin:0">Password</h3>
+      <div><label for="current_password">Current password</label>
+        <input type="password" id="current_password" name="current_password" autocomplete="current-password" required></div>
+      <div><label for="new_password">New password (at least 8 characters)</label>
+        <input type="password" id="new_password" name="new_password" autocomplete="new-password" required></div>
+      <div><label for="confirm">Repeat the new password</label>
+        <input type="password" id="confirm" name="confirm" autocomplete="new-password" required></div>
+      <button class="btn primary" type="submit">Change password</button>
+    </form>
+  </div>
+
+  <h2>Role history</h2>
+  <table class="grid card">
+    <thead><tr><th>Role</th><th>Assigned</th><th>By</th><th>Revoked</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      <tr>
+        <td>{{ h.role_name }}{% if not h.revoked_at %} <span class="pill">current</span>{% endif %}</td>
+        <td>{{ h.assigned_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>{{ h.assigned_by_username or '-' }}</td>
+        <td>{{ h.revoked_at.strftime('%Y-%m-%d %H:%M') if h.revoked_at else '' }}</td>
+        <td>{{ h.reason or '' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Delete my account</h2>
+  <form method="post" action="{{ url_for('auth.delete_account') }}" class="card form-card stack">
+    <p class="muted" style="margin:0">This deletes your wardrobe, outfits, plans and wear history for good.</p>
+    <div><label for="del_password">Type your password to confirm</label>
+      <input type="password" id="del_password" name="password" autocomplete="current-password" required></div>
+    <button class="btn danger" type="submit">Delete my account</button>
+  </form>
+{% endblock %}

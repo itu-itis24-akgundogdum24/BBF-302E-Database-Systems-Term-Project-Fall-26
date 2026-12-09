@@ -26,6 +26,9 @@ SEED_SCRIPTS = (
 TABLES = (
     ("Role", "role", "role"),
     ('"User"', '"User"', "User"),
+    ("Permission", "permission", "permission"),
+    ("RolePermission", "rolepermission", "rolepermission"),
+    ("RoleAssignment", "roleassignment", "roleassignment"),
     ("Category", "category", "category"),
     ("Brand", "brand", "brand"),
     ("Season", "season", "season"),

@@ -8,7 +8,7 @@ from app import create_app
 
 class CatalogRouteTests(unittest.TestCase):
     def setUp(self):
-        self.env = patch.dict(os.environ, {"DEV_USER_ID": ""})
+        self.env = patch.dict(os.environ, {"DEV_USER_ID": "", "DATABASE_URL": ""})
         self.env.start()
         self.addCleanup(self.env.stop)
         self.app = create_app()
@@ -25,9 +25,11 @@ class CatalogRouteTests(unittest.TestCase):
         self.login(role="Registered User")
         self.assertEqual(self.client.get("/catalog").status_code, 403)
 
+    @patch("routes.catalog.get_db_connection", return_value=MagicMock())
     @patch("routes.catalog.catalog_queries.list_active_categories", return_value=[])
     @patch("routes.catalog.catalog_queries.list_reference_records", return_value=[])
-    def test_moderator_can_view_reference_data(self, list_records, _active_categories):
+    def test_moderator_can_view_reference_data(self, list_records, _active_categories,
+                                               _get_connection):
         self.login()
 
         response = self.client.get("/catalog")

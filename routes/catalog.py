@@ -34,6 +34,9 @@ RESOURCES = {
 
 
 def _current_user():
+    # routes/auth.py has already loaded and checked the session user.
+    if getattr(g, "user", None) is not None:
+        return g.user
     if session.get("user_id") is not None:
         return {
             "user_id": session["user_id"],

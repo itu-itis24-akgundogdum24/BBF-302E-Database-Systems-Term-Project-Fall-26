@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+  <h1>Users</h1>
+  <p class="sub">{{ total }} account{{ '' if total == 1 else 's' }} found</p>
+
+  <form method="get" class="card row" style="padding: 14px; margin-bottom: 16px;">
+    <div style="flex: 2 1 220px;"><label for="q">Username or e-mail</label>
+      <input type="search" id="q" name="q" value="{{ filters.q }}" maxlength="100"></div>
+    <div style="flex: 1 1 160px;"><label for="role">Role</label>
+      <select id="role" name="role">
+        <option value="">All roles</option>
+        {% for r in roles %}<option {{ 'selected' if filters.role == r }}>{{ r }}</option>{% endfor %}
+      </select></div>
+    <div style="flex: 1 1 140px;"><label for="active">Status</label>
+      <select id="active" name="active">
+        <option value="">All</option>
+        <option value="yes" {{ 'selected' if filters.active == 'yes' }}>Active</option>
+        <option value="no" {{ 'selected' if filters.active == 'no' }}>Deactivated</option>
+      </select></div>
+    <div><button class="btn primary" type="submit">Filter</button>
+      <a class="btn" href="{{ url_for('admin.users') }}">Clear</a></div>
+  </form>
+
+  <table class="grid card">
+    <thead><tr><th>ID</th><th>Username</th><th>E-mail</th><th>Role</th><th>Status</th><th>Created</th><th>Last login</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td>{{ u.user_id }}</td>
+        <td><a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}">{{ u.username }}</a></td>
+        <td>{{ u.email }}</td>
+        <td><span class="pill {{ u.role_name }}">{{ u.role_name }}</span></td>
+        <td>{% if u.is_active %}active{% else %}<span class="pill off">deactivated</span>{% endif %}</td>
+        <td>{{ u.created_at.strftime('%Y-%m-%d') }}</td>
+        <td>{{ u.last_login_at.strftime('%Y-%m-%d') if u.last_login_at else '-' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">No user matches these filters.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if pages > 1 %}
+  <p class="row" style="margin-top: 14px;">
+    {% if page > 1 %}<a class="btn small" href="{{ url_for('admin.users', q=filters.q, role=filters.role, active=filters.active, page=page-1) }}">&larr; Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn small" href="{{ url_for('admin.users', q=filters.q, role=filters.role, active=filters.active, page=page+1) }}">Next &rarr;</a>{% endif %}
+  </p>
+  {% endif %}
+{% endblock %}

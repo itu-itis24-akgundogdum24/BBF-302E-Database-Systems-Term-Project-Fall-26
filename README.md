@@ -56,6 +56,7 @@ HTTP 503 when the database connection check fails.
    psql -U postgres -d databee -f schema/04_clothing_item.sql
    psql -U postgres -d databee -f schema/05_outfit.sql
    psql -U postgres -d databee -f schema/06_plan_wearlog.sql
+   psql -U postgres -d databee -f schema/07_role_permissions.sql
    ```
 
    `USER` is a reserved word in PostgreSQL, so the user table is the quoted
@@ -73,16 +74,23 @@ HTTP 503 when the database connection check fails.
    ```
 
    The runner populates the sample tables in foreign-key order and prints
-   their final row counts. It creates 200 generated accounts and three demo
-   accounts (`demo_admin`, `demo_moderator`, `demo_user`) with the password
-   `DataBee123!`.
+   their final row counts. The user seed needs `seed/customers.csv` (see
+   "Users, roles and permissions" below). It creates 200 users from real,
+   anonymized H&M customer records and three demo accounts (`demo_admin`,
+   `demo_moderator`, `demo_user`) with the password `DataBee123!`.
 
 ## Pages
 
 | Route | Description |
 |-------|-------------|
 | `GET /health` | Database connection check (200 / 503) |
-| `GET /users` | Latest 50 users with their roles (`"User" JOIN Role`, raw SQL) |
+| `GET /` | Wardrobe when logged in, otherwise the login page |
+| `GET, POST /register` | Create an account (Registered User + first RoleAssignment, one transaction) |
+| `GET, POST /login`, `POST /logout` | Log in with username or e-mail; log out |
+| `GET /profile` | Own profile and role history; `POST /profile/email`, `/profile/password`, `/profile/delete` |
+| `GET /admin/users` | Admin: users with search, role and status filters, paging |
+| `GET /admin/users/<id>` | Admin: user detail, role history; `POST .../role`, `.../active`, `GET, POST .../delete` |
+| `GET /admin/stats` | Admin: Q-07 role statistics and the permission matrix |
 | `GET /items` | The logged-in user's wardrobe with filters, sorting and paging (Q-02) |
 | `GET, POST /items/new` | Add a clothing item with an optional photo |
 | `GET /items/<id>` | Item details |
@@ -174,11 +182,37 @@ The item seed copies the photos of the sampled products to
 `static/uploads/items/`; uploaded photos are stored there too (also ignored by
 Git). Without `seed/images/` the pages show a "No photo" placeholder.
 
-Login: the pages read `session["user_id"]` and `session["role"]` (role name),
-which the login page will set. Until it exists, add `DEV_USER_ID=3` to `.env`
-(3 = `demo_user`, 2 = `demo_moderator`, 1 = `demo_admin`) and run with
-`FLASK_DEBUG=true` to act as that user. The shortcut is ignored when debug
-mode is off.
+Login: log in at `/login` (for example `demo_user` / `DataBee123!`). The
+pages read `session["user_id"]` and `session["role"]` (role name), which the
+login page sets.
+
+## Users, roles and permissions (Giray Saygı)
+
+| File | Contents |
+|------|----------|
+| `schema/01_role_user.sql` | Role and "User" |
+| `schema/07_role_permissions.sql` | Permission, RolePermission (Role M:N Permission) and RoleAssignment (role history: who assigned which role, when and why) |
+| `repositories/users.py` | Parameterized raw SQL for users, roles, permissions and Q-07 |
+| `routes/auth.py`, `templates/auth/` | Register, login, logout, profile; the shared `login_required` / `permission_required` decorators and the `templates/base.html` menu |
+| `routes/admin.py`, `templates/admin/` | User management and statistics pages |
+| `seed/seed_users.py` | Users from the H&M customer records + their role history |
+| `queries/user_crud.sql`, `queries/q07_role_statistics.sql` | CRUD examples, constraint tests and Q-07 |
+
+Other blueprints can protect a page with
+`from routes.auth import login_required, permission_required` and
+`@permission_required("moderate_outfits")`. Permission codes are in
+`schema/07_role_permissions.sql`.
+
+Data: sign in to Kaggle, open the
+[H&M Personalized Fashion Recommendations](https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/data)
+competition, accept its rules, download only `customers.csv` and put it at
+`seed/customers.csv` (ignored by Git).
+
+Rules enforced on role changes: nobody can change their own role
+(`roleassignment_not_self_ck`), a user has one active role
+(`roleassignment_one_active_uq`), and the last active admin cannot be
+demoted, deactivated or deleted (checked inside the transaction with
+`SELECT ... FOR UPDATE`).
 
 ## Tests
 
