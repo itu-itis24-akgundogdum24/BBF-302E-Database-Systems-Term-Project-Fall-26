@@ -76,3 +76,57 @@ DELETE FROM "User" WHERE user_id = 2 RETURNING user_id, username;
 -- A role that is still assigned to users cannot be deleted
 -- (ON DELETE RESTRICT). This statement fails with a foreign-key error:
 -- DELETE FROM Role WHERE role_name = 'Registered User';
+
+-- =====================================================================
+-- Role history and permissions (07_role_permissions.sql)
+-- =====================================================================
+
+-- READ: the role history of one user (the attributes of "Has").
+SELECT r.role_name, ra.assigned_at, ra.revoked_at, ra.reason,
+       a.username AS assigned_by
+FROM RoleAssignment ra
+JOIN Role r        ON r.role_id = ra.role_id
+LEFT JOIN "User" a ON a.user_id = ra.assigned_by
+WHERE ra.user_id = 3
+ORDER BY ra.assigned_at DESC;
+
+-- READ: may this user manage users? (used by @permission_required)
+SELECT EXISTS (
+    SELECT 1
+    FROM "User" u
+    JOIN RolePermission rp ON rp.role_id = u.role_id
+    JOIN Permission p      ON p.permission_id = rp.permission_id
+    WHERE u.user_id = 1 AND p.code = 'manage_users'
+) AS allowed;
+
+-- UPDATE: an admin (user 1) makes user 3 a Content Moderator.
+-- Three statements, ONE transaction: all of them or none.
+BEGIN;
+UPDATE RoleAssignment SET revoked_at = now()
+WHERE user_id = 3 AND revoked_at IS NULL;
+INSERT INTO RoleAssignment (user_id, role_id, assigned_by, reason)
+VALUES (3, (SELECT role_id FROM Role WHERE role_name = 'Content Moderator'), 1,
+        'Helps with moderation');
+UPDATE "User"
+SET role_id = (SELECT role_id FROM Role WHERE role_name = 'Content Moderator'),
+    updated_at = now()
+WHERE user_id = 3;
+ROLLBACK;   -- demo only: undo the change
+
+-- CONSISTENCY CHECK: users whose current role has no matching active
+-- RoleAssignment row. Expected result: 0 rows.
+SELECT u.user_id, u.username
+FROM "User" u
+WHERE NOT EXISTS (
+    SELECT 1 FROM RoleAssignment ra
+    WHERE ra.user_id = u.user_id AND ra.revoked_at IS NULL AND ra.role_id = u.role_id
+);
+
+-- CONSTRAINT TESTS (each statement is expected to FAIL):
+-- a second active role for the same user  -> roleassignment_one_active_uq
+-- INSERT INTO RoleAssignment (user_id, role_id) VALUES (3, 2);
+-- an admin assigning a role to themselves  -> roleassignment_not_self_ck
+-- INSERT INTO RoleAssignment (user_id, role_id, assigned_by, revoked_at) VALUES (1, 2, 1, now());
+-- revoked before assigned                  -> roleassignment_dates_ck
+-- INSERT INTO RoleAssignment (user_id, role_id, assigned_at, revoked_at)
+-- VALUES (3, 2, now(), now() - interval '1 day');
