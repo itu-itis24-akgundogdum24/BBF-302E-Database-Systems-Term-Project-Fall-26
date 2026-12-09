@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ user.username }}{% endblock %}
+{% block content %}
+  <div class="card form-card stack">
+    <h1>Delete {{ user.username }}?</h1>
+    <p>This also deletes, through <code>ON DELETE CASCADE</code>:
+      <strong>{{ owned['items'] }}</strong> clothing items, <strong>{{ owned.outfits }}</strong> outfits,
+      and their plans, wear logs and role history.</p>
+    <p class="muted">Outfits this user moderated stay as they are; their <code>moderated_by</code> becomes empty (<code>ON DELETE SET NULL</code>).</p>
+    <form method="post" class="row">
+      <button class="btn danger" type="submit">Delete for good</button>
+      <a class="btn" href="{{ url_for('admin.user_detail', user_id=user.user_id) }}">Cancel</a>
+    </form>
+  </div>
+{% endblock %}
