@@ -7,6 +7,7 @@ from flask import Flask, jsonify, render_template
 from db import get_db_connection
 from repositories import users as user_repo
 from routes.items import items_bp
+from routes.catalog import catalog_bp
 
 load_dotenv()
 
@@ -40,6 +41,7 @@ def create_app():
 
     # Wardrobe items and color palette (Hasan): routes/items.py
     app.register_blueprint(items_bp)
+    app.register_blueprint(catalog_bp)
 
     return app
 

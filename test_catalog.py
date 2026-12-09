@@ -6,8 +6,14 @@ from queries.catalog import (
     create_category,
     deactivate_brand,
     deactivate_category,
+    create_reference_record,
+    delete_reference_record,
+    list_active_categories,
+    list_active_seasons,
     list_brands,
     list_categories,
+    list_reference_records,
+    set_reference_active,
     update_brand,
     update_category,
 )
@@ -81,6 +87,52 @@ class CatalogQueryTests(unittest.TestCase):
         sql, params = self.cursor.execute.call_args.args
         self.assertIn("SET is_active = FALSE", sql)
         self.assertEqual(params, (9,))
+
+    def test_reference_create_and_activation_use_parameterized_values(self):
+        self.cursor.fetchone.return_value = (12,)
+
+        record_id = create_reference_record(self.connection, "brand", "Nike")
+        result = set_reference_active(self.connection, "season", 12, False)
+
+        self.assertEqual(record_id, 12)
+        self.assertEqual(result, (12,))
+        create_sql, create_params = self.cursor.execute.call_args_list[0].args
+        active_sql, active_params = self.cursor.execute.call_args_list[1].args
+        self.assertIn("INSERT INTO brand", create_sql)
+        self.assertEqual(create_params, ("Nike",))
+        self.assertIn("SET is_active = %s", active_sql)
+        self.assertEqual(active_params, (False, 12))
+
+    def test_category_listing_self_joins_and_active_dropdown_filters(self):
+        self.cursor.description = [type("Column", (), {"name": "category_id"})()]
+        self.cursor.fetchall.return_value = []
+
+        list_reference_records(self.connection, "category")
+        all_sql = self.cursor.execute.call_args.args[0]
+        self.assertIn("LEFT JOIN category AS p", all_sql)
+        self.assertIn("p.name AS parent_name", all_sql)
+
+        list_active_categories(self.connection)
+        active_category_sql = self.cursor.execute.call_args.args[0]
+        self.assertIn("c.is_active = TRUE", active_category_sql)
+
+        list_active_seasons(self.connection)
+        active_season_sql = self.cursor.execute.call_args.args[0]
+        self.assertIn("WHERE is_active = TRUE", active_season_sql)
+
+    def test_reference_delete_uses_allowlisted_table_and_parameterized_id(self):
+        self.cursor.fetchone.return_value = (7,)
+
+        result = delete_reference_record(self.connection, "season", 7)
+
+        self.assertEqual(result, (7,))
+        query, params = self.cursor.execute.call_args.args
+        self.assertIn("DELETE FROM season", query)
+        self.assertEqual(params, (7,))
+
+    def test_reference_helpers_reject_unrecognized_resource(self):
+        with self.assertRaises(ValueError):
+            delete_reference_record(self.connection, "season; DROP TABLE brand", 1)
 
 
 if __name__ == "__main__":

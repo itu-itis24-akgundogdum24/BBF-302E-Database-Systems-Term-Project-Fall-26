@@ -1,0 +1,111 @@
+{% extends "items/layout.html" %}
+{% block title %}Reference data{% endblock %}
+{% block head %}
+<style>
+  .catalog-grid { display: grid; gap: 20px; }
+  .catalog-card { padding: 18px; overflow-x: auto; }
+  .catalog-card h2 { margin: 0 0 12px; font-size: 19px; }
+  .catalog-form, .actions { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+  .catalog-form { margin-bottom: 14px; }
+  .catalog-form > div { min-width: 180px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+  td form { margin: 0; }
+  .inactive { color: var(--muted); }
+</style>
+{% endblock %}
+{% block content %}
+<h1>Reference data</h1>
+<p class="sub">Moderators can add, edit and deactivate shared values. Only Admins can permanently delete them.</p>
+
+<div class="catalog-grid">
+  {% for resource, details in resources.items() %}
+  <section class="card catalog-card">
+    <h2>{{ details.label }}</h2>
+    <form class="catalog-form" method="post"
+          action="{{ url_for('catalog.create_reference', resource=resource) }}">
+      <div>
+        <label for="new-{{ resource }}">Add {{ resource }}</label>
+        <input id="new-{{ resource }}" type="text" name="name"
+               maxlength="{{ details.max_length }}" required>
+      </div>
+      {% if resource == 'category' %}
+      <div>
+        <label for="parent-category">Parent category (optional)</label>
+        <select id="parent-category" name="parent_category_id">
+          <option value="">Top-level category</option>
+          {% for category in active_categories %}
+          {% if not category.parent_category_id %}
+          <option value="{{ category.category_id }}">{{ category.name }}</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <button class="btn primary" type="submit">Add</button>
+    </form>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          {% if resource == 'category' %}<th>Parent category</th>{% endif %}
+          <th>Status</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for record in records[resource] %}
+        {% set record_id = record[resource ~ '_id'] %}
+        <tr class="{{ '' if record.is_active else 'inactive' }}">
+          <td>
+            <form class="actions" method="post"
+                  action="{{ url_for('catalog.update_reference', resource=resource, record_id=record_id) }}">
+              <input type="text" name="name" value="{{ record.name }}"
+                     maxlength="{{ details.max_length }}" required aria-label="Name">
+              {% if resource == 'category' %}
+              <select name="parent_category_id" aria-label="Parent category">
+                <option value="">Top-level category</option>
+                {% for category in active_categories %}
+                {% if category.category_id != record_id and not category.parent_category_id %}
+                <option value="{{ category.category_id }}"
+                        {% if category.category_id == record.parent_category_id %}selected{% endif %}>
+                  {{ category.name }}
+                </option>
+                {% endif %}
+                {% endfor %}
+              </select>
+              {% endif %}
+              <button class="btn small" type="submit">Save</button>
+            </form>
+          </td>
+          {% if resource == 'category' %}<td>{{ record.parent_name or '—' }}</td>{% endif %}
+          <td>{{ 'Active' if record.is_active else 'Inactive' }}</td>
+          <td>
+            <div class="actions">
+              <form method="post"
+                    action="{{ url_for('catalog.set_reference_active', resource=resource, record_id=record_id) }}">
+                <input type="hidden" name="is_active" value="{{ 'false' if record.is_active else 'true' }}">
+                <button class="btn small" type="submit">
+                  {{ 'Deactivate' if record.is_active else 'Activate' }}
+                </button>
+              </form>
+              {% if is_admin %}
+              <form method="post"
+                    action="{{ url_for('catalog.delete_reference', resource=resource, record_id=record_id) }}"
+                    onsubmit='return confirm({{ ("Delete " ~ record.name ~ " permanently?")|tojson }});'>
+                <button class="btn small danger" type="submit">Delete</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="{{ 4 if resource == 'category' else 3 }}" class="muted">No records yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

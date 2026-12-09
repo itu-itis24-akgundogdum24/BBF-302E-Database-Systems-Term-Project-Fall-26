@@ -9,13 +9,17 @@ Run from the project root, after the schema files:
 """
 
 import random
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import bcrypt
 from dotenv import load_dotenv
 from faker import Faker
 
-load_dotenv()
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+load_dotenv(PROJECT_ROOT / ".env")
 
 from db import get_db_connection  # noqa: E402  (needs DATABASE_URL loaded)
 

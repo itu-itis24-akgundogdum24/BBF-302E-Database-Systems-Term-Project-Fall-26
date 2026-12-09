@@ -11,26 +11,38 @@ sys.path.insert(0, str(PROJECT_ROOT))
 load_dotenv(PROJECT_ROOT / ".env")
 
 from db import get_db_connection
-from seed.kaggle_styles import (  # noqa: E402
-    CLOTHING_MASTER_CATEGORIES,
-    SEASONS,
-    normalize_season,
-    read_styles,
-)
+from seed.kaggle_loader import load_styles  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
-ALLOWED_MASTER_CATEGORIES = set(CLOTHING_MASTER_CATEGORIES)
-MAX_SEEDED_BRANDS = 80
 GENDER_MARKERS = re.compile(
     r"\b(?:men'?s?|women'?s?|male|female|boys?|girls?|kids?|unisex)\b",
     re.IGNORECASE,
 )
 DEFAULT_STYLES_CSV = PROJECT_ROOT / "seed" / "styles.csv"
+CURATED_BRANDS = (
+    "Nike", "Puma", "ADIDAS", "United Colors of Benetton", "Catwalk",
+    "Fastrack", "Gini and Jony", "Wrangler", "Lino Perros", "Baggit",
+    "Fabindia", "Myntra", "Fila", "French Connection", "Jealous 21", "Arrow",
+    "Lotto", "Lee", "Murcia", "W", "Flying Machine", "Wildcraft", "Mark Taylor",
+    "Basics", "Rocia", "Scullers", "Locomotive", "Peter England", "Femella",
+    "Fossil", "Indigo Nation", "Proline", "Doodle", "U.S. Polo Assn.",
+    "Mother Earth", "Red Tape", "Reid & Taylor", "Lucera", "Spykar", "Reebok",
+    "Q&Q", "Tantra", "Chromozome", "Timberland", "John Miller", "Vishudh",
+    "Aurelia", "Numero Uno", "Highlander", "Carlton London", "Levis", "Hanes",
+    "Probase", "Aneri", "Playboy", "Maxima", "Vans", "Kiara", "Titan",
+    "Converse", "Clarks", "Franco Leone", "John Players", "Park Avenue",
+    "Classic Polo", "UCB", "Skechers", "Disney", "Elle", "HM",
+    "ADIDAS Originals", "Enroute", "Lee Cooper", "SDL by Sweet Dreams", "Facit",
+    "Shree", "Timex", "Inkfruit", "s.Oliver", "Diva",
+)
+_CURATED_BRANDS_BY_CASEFOLD = {
+    brand.casefold(): brand for brand in CURATED_BRANDS
+}
 
 
 def extract_brand(product_display_name):
     """Extract the title prefix before the first gender marker, if present."""
-    if not product_display_name:
+    if not isinstance(product_display_name, str) or not product_display_name:
         return None
 
     match = GENDER_MARKERS.search(product_display_name)
@@ -46,44 +58,46 @@ def load_reference_data(styles_csv):
     brands = {}
     skipped_brand_titles = 0
 
-    for row in read_styles(styles_csv):
-        if row.master_category not in ALLOWED_MASTER_CATEGORIES:
-            continue
+    frame = load_styles(styles_csv)
+    for row in frame.itertuples(index=False):
+        master_category = getattr(row, "masterCategory")
+        sub_category = getattr(row, "subCategory")
+        category_pairs.add((master_category, None))
+        if isinstance(sub_category, str) and sub_category:
+            category_pairs.add((master_category, sub_category))
 
-        category_pairs.add((row.master_category, row.sub_category))
-
-        brand = extract_brand(row.display_name)
+        extracted = extract_brand(getattr(row, "productDisplayName"))
+        brand = _CURATED_BRANDS_BY_CASEFOLD.get(extracted.casefold()) if extracted else None
         if brand:
-            key = brand.casefold()
-            if key not in brands:
-                brands[key] = [brand, 0]
-            brands[key][1] += 1
-        elif row.display_name:
+            brands[brand] = brands.get(brand, 0) + 1
+        elif isinstance(getattr(row, "productDisplayName"), str):
             skipped_brand_titles += 1
 
-    most_common_brands = sorted(
-        brands.values(), key=lambda candidate: (-candidate[1], candidate[0].casefold())
-    )[:MAX_SEEDED_BRANDS]
     return (
         category_pairs,
-        [name for name, _ in most_common_brands],
+        sorted(brands, key=str.casefold),
         skipped_brand_titles,
     )
 
 
 def seed_reference_data(styles_csv=DEFAULT_STYLES_CSV):
     category_pairs, brands, skipped_brand_titles = load_reference_data(styles_csv)
+    master_categories = sorted({parent for parent, _ in category_pairs})
+    inserted = {"Category": 0, "Brand": 0, "Season": 0}
 
     with get_db_connection() as connection:
         with connection.cursor() as cursor:
-            cursor.executemany(
-                """
-                INSERT INTO category (name)
-                VALUES (%s)
-                ON CONFLICT DO NOTHING
-                """,
-                [(parent,) for parent in sorted({parent for parent, _ in category_pairs})],
-            )
+            for parent in master_categories:
+                cursor.execute(
+                    """
+                    INSERT INTO category (name)
+                    VALUES (%s)
+                    ON CONFLICT DO NOTHING
+                    RETURNING category_id
+                    """,
+                    (parent,),
+                )
+                inserted["Category"] += cursor.fetchone() is not None
 
             for parent, child in sorted(
                 (pair for pair in category_pairs if pair[1] is not None)
@@ -95,35 +109,45 @@ def seed_reference_data(styles_csv=DEFAULT_STYLES_CSV):
                     FROM category AS parent
                     WHERE parent.name = %s AND parent.parent_category_id IS NULL
                     ON CONFLICT DO NOTHING
+                    RETURNING category_id
                     """,
                     (child, parent),
                 )
+                inserted["Category"] += cursor.fetchone() is not None
 
-            cursor.executemany(
-                """
-                INSERT INTO brand (name)
-                VALUES (%s)
-                ON CONFLICT DO NOTHING
-                """,
-                [(brand,) for brand in sorted(brands, key=str.casefold)],
-            )
-            cursor.executemany(
-                """
-                INSERT INTO season (name)
-                VALUES (%s)
-                ON CONFLICT DO NOTHING
-                """,
-                [(season,) for season in SEASONS],
-            )
+            for brand in brands:
+                cursor.execute(
+                    """
+                    INSERT INTO brand (name)
+                    VALUES (%s)
+                    ON CONFLICT DO NOTHING
+                    RETURNING brand_id
+                    """,
+                    (brand,),
+                )
+                inserted["Brand"] += cursor.fetchone() is not None
+
+            for season in ("Spring", "Summer", "Autumn", "Winter"):
+                cursor.execute(
+                    """
+                    INSERT INTO season (name)
+                    VALUES (%s)
+                    ON CONFLICT DO NOTHING
+                    RETURNING season_id
+                    """,
+                    (season,),
+                )
+                inserted["Season"] += cursor.fetchone() is not None
 
     LOGGER.info(
-        "Seeded %d category pairs and %d brands; skipped %d brand titles without "
-        "a gender marker. Seasons: %s",
-        len(category_pairs),
-        len(brands),
+        "Inserted Category=%d, Brand=%d, Season=%d; skipped %d titles without "
+        "a curated brand match.",
+        inserted["Category"],
+        inserted["Brand"],
+        inserted["Season"],
         skipped_brand_titles,
-        ", ".join(SEASONS),
     )
+    return inserted
 
 
 def main():
