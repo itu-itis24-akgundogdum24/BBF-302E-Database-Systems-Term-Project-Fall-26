@@ -2,12 +2,13 @@ import os
 
 import psycopg2
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, redirect, url_for
 
 from db import get_db_connection
-from repositories import users as user_repo
-from routes.items import items_bp
+from routes.admin import admin_bp
+from routes.auth import auth_bp
 from routes.catalog import catalog_bp
+from routes.items import items_bp
 
 load_dotenv()
 
@@ -31,13 +32,13 @@ def create_app():
 
     @app.get("/users")
     def users():
-        # First page that reads data with raw SQL ("User" JOIN Role).
-        try:
-            rows = user_repo.list_users(limit=50)
-        except (psycopg2.Error, RuntimeError):
-            app.logger.exception("Could not load users")
-            return "Database unavailable", 503
-        return render_template("users.html", users=rows)
+        # Old Milestone 2 demo page; the user list is now admin-only.
+        return redirect(url_for("admin.users"))
+
+    # Login, registration, profile and the shared login helpers (Giray):
+    # routes/auth.py. Admin user management and statistics: routes/admin.py
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
 
     # Wardrobe items and color palette (Hasan): routes/items.py
     app.register_blueprint(items_bp)

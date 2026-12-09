@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+  <div class="card form-card stack">
+    <h1>Create an account</h1>
+    <form method="post" class="stack" novalidate>
+      <div class="{{ 'has-error' if errors.username }}">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" value="{{ form.username }}" maxlength="30" autocomplete="username" required>
+        {% if errors.username %}<div class="error-text">{{ errors.username }}</div>{% endif %}
+      </div>
+      <div class="{{ 'has-error' if errors.email }}">
+        <label for="email">E-mail</label>
+        <input type="email" id="email" name="email" value="{{ form.email }}" maxlength="254" autocomplete="email" required>
+        {% if errors.email %}<div class="error-text">{{ errors.email }}</div>{% endif %}
+      </div>
+      <div class="{{ 'has-error' if errors.password }}">
+        <label for="password">Password (at least 8 characters)</label>
+        <input type="password" id="password" name="password" autocomplete="new-password" required>
+      </div>
+      <div class="{{ 'has-error' if errors.password }}">
+        <label for="confirm">Repeat the password</label>
+        <input type="password" id="confirm" name="confirm" autocomplete="new-password" required>
+        {% if errors.password %}<div class="error-text">{{ errors.password }}</div>{% endif %}
+      </div>
+      <button class="btn primary" type="submit">Register</button>
+    </form>
+    <p class="muted">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+  </div>
+{% endblock %}
