@@ -1,0 +1,43 @@
+{% extends "items/layout.html" %}
+{% block title %}Wardrobe summary{% endblock %}
+{% block head %}
+<style>
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.category_subtotal, tr.parent_subtotal { font-weight: 600; background: #f9fafb; }
+  tr.grand_total { font-weight: 700; background: var(--accent-soft); }
+</style>
+{% endblock %}
+{% block content %}
+<h1>Wardrobe summary</h1>
+<p class="sub">Q-01 groups your clothing by category hierarchy and brand, with category subtotals and a grand total.</p>
+<div class="card" style="overflow-x:auto">
+  <table>
+    <thead>
+      <tr><th>Row type</th><th>Parent category</th><th>Subcategory</th><th>Brand</th>
+          <th class="num">Items</th><th class="num">Total value</th></tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+      <tr class="{{ row.row_type }}">
+        <td>
+          {% if row.row_type == 'grand_total' %}Grand total
+          {% elif row.row_type == 'parent_subtotal' %}Parent category subtotal
+          {% elif row.row_type == 'category_subtotal' %}Category subtotal
+          {% else %}Detail{% endif %}
+        </td>
+        <td>{{ row.parent_cat or '—' }}</td>
+        <td>{{ row.sub_cat or '—' }}</td>
+        <td>{{ row.brand_name or '—' }}</td>
+        <td class="num">{{ row.item_count }}</td>
+        <td class="num">{{ '%.2f'|format(row.total_price) }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">No wardrobe records yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

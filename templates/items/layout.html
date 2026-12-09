@@ -60,7 +60,11 @@
            class="{{ 'on' if request.endpoint in ('items.list_items', 'items.item_detail') }}">My wardrobe</a>
         <a href="{{ url_for('items.create_item') }}"
            class="{{ 'on' if request.endpoint == 'items.create_item' }}">Add item</a>
+        <a href="{{ url_for('catalog.wardrobe_summary') }}"
+           class="{{ 'on' if request.endpoint == 'catalog.wardrobe_summary' }}">Wardrobe summary</a>
         {% if is_moderator %}
+        <a href="{{ url_for('catalog.catalog_index') }}"
+           class="{{ 'on' if request.endpoint == 'catalog.catalog_index' }}">Reference data</a>
         <a href="{{ url_for('items.color_palette') }}"
            class="{{ 'on' if request.endpoint == 'items.color_palette' }}">Color palette</a>
         {% endif %}
