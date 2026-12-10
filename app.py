@@ -46,13 +46,10 @@ def create_app():
     app.register_blueprint(items_bp)
     app.register_blueprint(catalog_bp)
 
-<<<<<<< HEAD
     # Outfit calendar, wear records and usage statistics (Mehmet Akgündoğdu): routes/plans.py
     app.register_blueprint(plans_bp)
-=======
     # Outfits, public feed and outfit moderation (Yusuf): routes/outfits.py
     app.register_blueprint(outfits_bp)
->>>>>>> origin/main
 
     return app
 
