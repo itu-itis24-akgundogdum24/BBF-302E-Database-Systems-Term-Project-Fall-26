@@ -79,6 +79,12 @@
           <a href="{{ url_for('items.create_item') }}"
              class="{{ 'on' if request.endpoint == 'items.create_item' }}">Add item</a>
           {% endif %}
+          {% if has_endpoint('outfits.list_outfits') %}
+          <a href="{{ url_for('outfits.list_outfits') }}"
+             class="{{ 'on' if request.endpoint in ('outfits.list_outfits', 'outfits.outfit_detail', 'outfits.create_outfit', 'outfits.edit_outfit') }}">My outfits</a>
+          <a href="{{ url_for('outfits.public_outfits') }}"
+             class="{{ 'on' if request.endpoint == 'outfits.public_outfits' }}">Public outfits</a>
+          {% endif %}
           {% if has_endpoint('catalog.wardrobe_summary') %}
           <a href="{{ url_for('catalog.wardrobe_summary') }}"
              class="{{ 'on' if request.endpoint == 'catalog.wardrobe_summary' }}">Wardrobe summary</a>

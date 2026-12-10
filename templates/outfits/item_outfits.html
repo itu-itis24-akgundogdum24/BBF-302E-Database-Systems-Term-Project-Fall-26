@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Outfits with {{ item.name }}{% endblock %}
+{% block content %}
+  <h1>Outfits with “{{ item.name }}”</h1>
+  <p class="sub">{{ outfits|length }} of your outfits use this item.</p>
+  {% if outfits %}
+  <table class="grid card">
+    <tr><th>Outfit</th><th>Items in the outfit</th><th>Visibility</th></tr>
+    {% for outfit in outfits %}
+    <tr>
+      <td><a href="{{ url_for('outfits.outfit_detail', outfit_id=outfit.outfit_id) }}">{{ outfit.name }}</a>
+        {% if outfit.is_favorite %}<span class="pill">&#9733;</span>{% endif %}</td>
+      <td>{{ outfit.item_count }} &middot; <span class="muted">{{ outfit['items'] }}</span></td>
+      <td>{{ 'Public' if outfit.is_public else 'Private' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <p style="margin-top:12px"><a class="btn" href="{{ url_for('items.item_detail', item_id=item.item_id) if has_endpoint('items.item_detail') else url_for('outfits.list_outfits') }}">Back to the item</a></p>
+{% endblock %}

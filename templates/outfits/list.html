@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}My outfits{% endblock %}
+{% block content %}
+  <h1>My outfits</h1>
+  <p class="sub">{{ outfits|length }} outfit{{ '' if outfits|length == 1 else 's' }}{{ ' (favorites only)' if favorites }}</p>
+  <p class="row">
+    <a class="btn primary" href="{{ url_for('outfits.create_outfit') }}">New outfit</a>
+    {% if favorites %}
+      <a class="btn" href="{{ url_for('outfits.list_outfits') }}">Show all</a>
+    {% else %}
+      <a class="btn" href="{{ url_for('outfits.list_outfits', favorites=1) }}">Only favorites</a>
+    {% endif %}
+    <a class="btn" href="{{ url_for('outfits.public_outfits') }}">Public outfits</a>
+  </p>
+  {% if outfits %}
+  <table class="grid card">
+    <tr><th>Outfit</th><th>Items</th><th>Visibility</th><th></th></tr>
+    {% for outfit in outfits %}
+    <tr>
+      <td>
+        <a href="{{ url_for('outfits.outfit_detail', outfit_id=outfit.outfit_id) }}">{{ outfit.name }}</a>
+        {% if outfit.is_favorite %}<span class="pill">&#9733; favorite</span>{% endif %}
+      </td>
+      <td>{{ outfit.item_count }} &middot; <span class="muted">{{ outfit['items'] or '' }}</span></td>
+      <td>
+        {{ 'Public' if outfit.is_public else 'Private' }}
+        {% if outfit.moderation_status != 'visible' %}<span class="pill off">{{ outfit.moderation_status }} by moderator</span>{% endif %}
+      </td>
+      <td style="white-space:nowrap">
+        <form style="display:inline" method="post" action="{{ url_for('outfits.toggle_favorite', outfit_id=outfit.outfit_id) }}">
+          <button class="btn small">{{ 'Unfavorite' if outfit.is_favorite else 'Favorite' }}</button></form>
+        <form style="display:inline" method="post" action="{{ url_for('outfits.toggle_visibility', outfit_id=outfit.outfit_id) }}">
+          <button class="btn small">{{ 'Make private' if outfit.is_public else 'Make public' }}</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+    <p class="muted">No outfits yet.</p>
+  {% endif %}
+{% endblock %}
