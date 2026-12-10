@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Statistics{% endblock %}
+{% block content %}
+  <h1>System statistics</h1>
+  <p class="sub">Q-07: per-role totals. Items and outfits are counted per user first, then joined, so nothing is counted twice.</p>
+
+  <table class="grid card">
+    <thead><tr><th>Role</th><th>Users</th><th>Active users</th><th>Items</th><th>Outfits</th><th>Avg. items per user</th></tr></thead>
+    <tbody>
+    {% for r in per_role %}
+      <tr><td>{{ r.role_name }}</td><td>{{ r.user_count }}</td><td>{{ r.active_user_count }}</td>
+          <td>{{ r.total_items }}</td><td>{{ r.total_outfits }}</td><td>{{ r.avg_items_per_user if r.avg_items_per_user is not none else '-' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Users with a larger-than-average wardrobe</h2>
+  <p class="sub">Top 20, compared with the average item count of all users (HAVING + nested subquery).</p>
+  <table class="grid card">
+    <thead><tr><th>User</th><th>Role</th><th>Items</th></tr></thead>
+    <tbody>
+    {% for u in above_average %}
+      <tr><td><a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}">{{ u.username }}</a></td>
+          <td>{{ u.role_name }}</td><td>{{ u.item_count }}</td></tr>
+    {% else %}
+      <tr><td colspan="3" class="muted">No user is above the average yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Permissions per role</h2>
+  <p class="sub">Read from RolePermission; the pages check these permissions, not role names.</p>
+  <table class="grid card">
+    <thead><tr><th>Permission</th>{% for r in roles %}<th>{{ r.role_name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for p in permissions %}
+      <tr><td><code>{{ p.code }}</code><br><span class="muted">{{ p.description }}</span></td>
+        {% for r in roles %}<td>{{ '✓' if p.code in r.permissions else '' }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

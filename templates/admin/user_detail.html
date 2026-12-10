@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ user.username }}{% endblock %}
+{% block content %}
+  <p><a href="{{ url_for('admin.users') }}">&larr; All users</a></p>
+  <h1>{{ user.username }}</h1>
+  <p class="sub">
+    {{ user.email }} &middot; <span class="pill {{ user.role_name }}">{{ user.role_name }}</span>
+    &middot; {% if user.is_active %}active{% else %}<span class="pill off">deactivated</span>{% endif %}
+    &middot; {{ owned['items'] }} items, {{ owned.outfits }} outfits
+  </p>
+
+  {% set is_self = current_user and current_user.user_id == user.user_id %}
+  <div class="row" style="align-items: stretch;">
+    {% if has_permission('assign_roles') %}
+    <form method="post" action="{{ url_for('admin.change_role', user_id=user.user_id) }}" class="card form-card stack">
+      <h3 style="margin:0">Change role</h3>
+      <div><label for="role">New role</label>
+        <select id="role" name="role" {{ 'disabled' if is_self }}>
+          {% for r in roles %}<option {{ 'selected' if r == user.role_name }}>{{ r }}</option>{% endfor %}
+        </select></div>
+      <div><label for="reason">Reason (saved in the role history)</label>
+        <input type="text" id="reason" name="reason" maxlength="255"></div>
+      <button class="btn primary" type="submit" {{ 'disabled' if is_self }}>Save role</button>
+      {% if is_self %}<p class="muted" style="margin:0">You cannot change your own role.</p>{% endif %}
+    </form>
+    {% endif %}
+
+    <div class="card form-card stack">
+      <h3 style="margin:0">Account</h3>
+      <form method="post" action="{{ url_for('admin.set_active', user_id=user.user_id) }}">
+        <input type="hidden" name="active" value="{{ 'no' if user.is_active else 'yes' }}">
+        <button class="btn" type="submit" {{ 'disabled' if is_self }}>
+          {{ 'Deactivate account' if user.is_active else 'Activate account' }}</button>
+      </form>
+      {% if not is_self %}
+      <a class="btn danger" href="{{ url_for('admin.delete_user', user_id=user.user_id) }}">Delete account&hellip;</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <h2>Role history</h2>
+  <table class="grid card">
+    <thead><tr><th>Role</th><th>Assigned</th><th>By</th><th>Revoked</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      <tr>
+        <td>{{ h.role_name }}{% if not h.revoked_at %} <span class="pill">current</span>{% endif %}</td>
+        <td>{{ h.assigned_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>{{ h.assigned_by_username or '-' }}</td>
+        <td>{{ h.revoked_at.strftime('%Y-%m-%d %H:%M') if h.revoked_at else '' }}</td>
+        <td>{{ h.reason or '' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

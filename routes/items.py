@@ -66,6 +66,9 @@ SORT_LABELS = {
 # --------------------------------------------------------- login helpers
 def _current_user():
     """{"user_id", "role"} of the logged-in user, or None."""
+    # routes/auth.py has already loaded and checked the session user.
+    if getattr(g, "user", None) is not None:
+        return g.user
     if session.get("user_id") is not None:
         return {"user_id": session["user_id"],
                 "role": session.get("role") or session.get("role_name")}

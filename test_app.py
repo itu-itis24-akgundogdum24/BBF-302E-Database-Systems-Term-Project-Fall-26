@@ -1,5 +1,4 @@
 import unittest
-from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 from app import create_app
@@ -44,32 +43,13 @@ class UsersPageTests(unittest.TestCase):
     def setUp(self):
         self.client = create_app().test_client()
 
-    @patch("app.user_repo.list_users")
-    def test_users_page_lists_users_from_database(self, list_users):
-        list_users.return_value = [
-            {
-                "user_id": 1,
-                "username": "demo_user",
-                "email": "demo_user@databee.test",
-                "role_name": "Registered User",
-                "is_active": True,
-                "created_at": datetime(2026, 12, 1, tzinfo=timezone.utc),
-                "last_login_at": None,
-            }
-        ]
-
+    def test_old_users_page_redirects_to_admin_list(self):
+        # The user list shows e-mail addresses, so it is admin-only now
+        # (routes/admin.py, tested in test_auth.py).
         response = self.client.get("/users")
 
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(b"demo_user", response.data)
-        self.assertIn(b"Registered User", response.data)
-        list_users.assert_called_once_with(limit=50)
-
-    @patch("app.user_repo.list_users", side_effect=RuntimeError("DATABASE_URL must be set"))
-    def test_users_page_returns_service_unavailable_without_database(self, list_users):
-        response = self.client.get("/users")
-
-        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith("/admin/users"))
 
 
 if __name__ == "__main__":

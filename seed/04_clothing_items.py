@@ -202,9 +202,8 @@ def item_count_for(username):
 
 
 def image_path_for(row, images_available):
-    """Photo path of the product. When seed/images/ exists, products whose
-    photo is missing from the dataset get NULL instead of a broken path."""
-    if images_available and not row.image_file().exists():
+    """Return a path only when the corresponding dataset photo is available."""
+    if not images_available or not row.image_file().is_file():
         return None
     return f"{IMAGE_SUBDIR}/{row.image_name}"
 

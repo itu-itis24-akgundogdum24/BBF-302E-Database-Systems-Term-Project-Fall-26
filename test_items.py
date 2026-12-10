@@ -50,7 +50,7 @@ def make_item(**overrides):
 
 class PagesTestCase(unittest.TestCase):
     def setUp(self):
-        env = patch.dict(os.environ, {"DEV_USER_ID": ""})
+        env = patch.dict(os.environ, {"DEV_USER_ID": "", "DATABASE_URL": ""})
         env.start()
         self.addCleanup(env.stop)
 
@@ -71,7 +71,9 @@ class PagesTestCase(unittest.TestCase):
 class WardrobePageTests(PagesTestCase):
     def test_pages_require_login(self, _options):
         response = self.client.get("/items")
-        self.assertEqual(response.status_code, 401)
+        # The login page exists now (routes/auth.py): redirect there.
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login?next=/items", response.headers["Location"])
 
     @patch("routes.items.item_repo.search_items")
     def test_wardrobe_passes_filters_to_q02(self, search_items, _options):
