@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New outfit' if mode == 'create' else 'Edit outfit' }}{% endblock %}
+{% block content %}
+  <h1>{{ 'New outfit' if mode == 'create' else 'Edit “' ~ outfit.name ~ '”' }}</h1>
+  <p class="sub">The outfit and its items are saved together in one transaction.</p>
+  <form method="post" class="card stack" style="padding:20px">
+    <div class="{{ 'has-error' if errors.name }}">
+      <label for="name">Name</label>
+      <input type="text" id="name" name="name" maxlength="100" value="{{ values.name or '' }}">
+      {% if errors.name %}<div class="error-text">{{ errors.name }}</div>{% endif %}
+    </div>
+    <div>
+      <label for="description">Description</label>
+      <input type="text" id="description" name="description" maxlength="500" value="{{ values.description or '' }}">
+    </div>
+    <div class="row">
+      <label><input type="checkbox" name="is_favorite" value="1" {{ 'checked' if values.is_favorite in (True, '1') }}> Favorite</label>
+      <label><input type="checkbox" name="is_public" value="1" {{ 'checked' if values.is_public in (True, '1') }}> Public</label>
+    </div>
+    <div>
+      <label>Items ({{ items|length }} in your wardrobe)</label>
+      {% if errors.get('items') %}<div class="error-text">{{ errors.get('items') }}</div>{% endif %}
+      <div style="max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px">
+        {% for category, group in items|groupby('category') %}
+          <p style="margin:8px 0 2px"><strong>{{ category }}</strong></p>
+          {% for item in group %}
+            <label style="font-weight:400">
+              <input type="checkbox" name="item_ids" value="{{ item.item_id }}" {{ 'checked' if item.item_id in selected }}>
+              {{ item.name }} <span class="muted">&middot; {{ item.season }}, {{ item.occasion }}</span>
+            </label>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn primary" type="submit">Save</button>
+      <a class="btn" href="{{ url_for('outfits.outfit_detail', outfit_id=outfit.outfit_id) if outfit else url_for('outfits.list_outfits') }}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

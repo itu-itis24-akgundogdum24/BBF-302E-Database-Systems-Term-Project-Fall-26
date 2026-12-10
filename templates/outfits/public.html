@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Public outfits{% endblock %}
+{% block content %}
+  <h1>Public outfits</h1>
+  <p class="sub">{{ total }} public outfit{{ '' if total == 1 else 's' }}, newest first. Hidden outfits are not listed.</p>
+  {% if outfits %}
+  <table class="grid card">
+    <tr><th>Outfit</th><th>Owner</th><th>Items</th><th>Total price</th><th>Shared</th></tr>
+    {% for outfit in outfits %}
+    <tr>
+      <td><a href="{{ url_for('outfits.outfit_detail', outfit_id=outfit.outfit_id) }}">{{ outfit.name }}</a></td>
+      <td>{{ outfit.owner }}</td>
+      <td>{{ outfit.item_count }}</td>
+      <td>{{ outfit.total_price }}</td>
+      <td>{{ outfit.created_at.strftime('%Y-%m-%d') }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="row" style="margin-top:12px">
+    {% if page > 1 %}<a class="btn small" href="{{ url_for('outfits.public_outfits', page=page-1) }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn small" href="{{ url_for('outfits.public_outfits', page=page+1) }}">Next</a>{% endif %}
+  </p>
+  {% else %}
+    <p class="muted">No public outfits yet.</p>
+  {% endif %}
+{% endblock %}

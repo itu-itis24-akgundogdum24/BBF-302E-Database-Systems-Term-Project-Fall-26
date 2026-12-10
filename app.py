@@ -9,6 +9,7 @@ from routes.admin import admin_bp
 from routes.auth import auth_bp
 from routes.catalog import catalog_bp
 from routes.items import items_bp
+from routes.outfits import outfits_bp
 
 load_dotenv()
 
@@ -43,6 +44,9 @@ def create_app():
     # Wardrobe items and color palette (Hasan): routes/items.py
     app.register_blueprint(items_bp)
     app.register_blueprint(catalog_bp)
+
+    # Outfits, public feed and outfit moderation (Yusuf): routes/outfits.py
+    app.register_blueprint(outfits_bp)
 
     return app
 
