@@ -99,6 +99,12 @@ HTTP 503 when the database connection check fails.
 | `GET, POST /colors` | Color palette with usage statistics (Q-08); moderators add, edit and deactivate colors, admins delete unused ones |
 | `GET /catalog` | Category, Brand and Season management for moderators/admins |
 | `GET /wardrobe/summary` | Logged-in user's Q-01 wardrobe summary (HTML); `?format=json` returns JSON |
+| `GET /outfits` | The logged-in user's outfits (`?favorites=1` for favorites only) |
+| `GET, POST /outfits/new` | Create an outfit and its items in one transaction |
+| `GET /outfits/<id>` | Outfit details; `GET, POST .../edit`, `GET, POST .../delete`, `POST .../favorite`, `POST .../visibility` |
+| `GET /outfits/public` | Public outfit feed (Q-04); hidden outfits are not listed |
+| `GET /items/<id>/outfits` | The user's outfits that contain an item (Q-03) |
+| `POST /outfits/<id>/moderate` | Moderator: hide, remove or restore an outfit (`moderate_outfits`) |
 
 ## Project layout
 
@@ -213,6 +219,18 @@ Rules enforced on role changes: nobody can change their own role
 (`roleassignment_one_active_uq`), and the last active admin cannot be
 demoted, deactivated or deleted (checked inside the transaction with
 `SELECT ... FOR UPDATE`).
+
+## Outfits (Yusuf Yiğit Yıldırım)
+
+| File | Contents |
+|------|----------|
+| `schema/05_outfit.sql` | Outfit and OutfitItem (Outfit M:N ClothingItem) |
+| `seed/05_outfits.py` | Rule-based outfits from real items: top + bottom or a dress, plus shoes, all with the same season and occasion; a few public outfits are hidden by `demo_moderator` |
+| `repositories/outfits.py` | Parameterized raw SQL for outfits, Q-03 and Q-04 |
+| `routes/outfits.py`, `templates/outfits/` | Outfit pages, public feed and moderation |
+| `crud/yusuf_crud.sql`, `queries/q03_outfits_with_item.sql`, `queries/q04_public_outfits.sql` | CRUD and query examples for psql |
+
+Creating or editing an outfit is one transaction: the Outfit row and all OutfitItem rows are saved together. If an item belongs to another user, the same item is sent twice (OutfitItem primary key) or the outfit name is already used, the whole transaction is rolled back and the form shows the error. An outfit without items is rejected.
 
 ## Tests
 
