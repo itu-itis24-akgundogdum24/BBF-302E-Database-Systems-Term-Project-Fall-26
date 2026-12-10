@@ -83,6 +83,14 @@
           <a href="{{ url_for('catalog.wardrobe_summary') }}"
              class="{{ 'on' if request.endpoint == 'catalog.wardrobe_summary' }}">Wardrobe summary</a>
           {% endif %}
+          {% if has_endpoint('plans.calendar_page') %}
+          <a href="{{ url_for('plans.calendar_page') }}"
+             class="{{ 'on' if request.endpoint in ('plans.calendar_page', 'plans.edit_plan') }}">Calendar</a>
+          {% endif %}
+          {% if has_endpoint('plans.usage_stats') %}
+          <a href="{{ url_for('plans.usage_stats') }}"
+             class="{{ 'on' if request.endpoint == 'plans.usage_stats' }}">Usage stats</a>
+          {% endif %}
           {% if is_moderator and has_endpoint('catalog.catalog_index') %}
           <a href="{{ url_for('catalog.catalog_index') }}"
              class="{{ 'on' if request.endpoint == 'catalog.catalog_index' }}">Reference data</a>

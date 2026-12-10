@@ -2,7 +2,7 @@
 
 import random
 import sys
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -35,7 +35,11 @@ def main():
             print("OutfitPlan already has rows; keeping the existing plans and logs.")
             return
 
-        today = date.today()
+        # The database decides what "today" is (CURRENT_DATE), because the
+        # CHECK constraints of schema/08 use it. Python's date.today() could
+        # differ for a few hours if the server runs in another time zone.
+        cursor.execute("SELECT CURRENT_DATE")
+        today = cursor.fetchone()[0]
         cursor.execute("SELECT outfit_id FROM Outfit ORDER BY outfit_id")
         outfit_ids = [row[0] for row in cursor.fetchall()]
         if not outfit_ids:

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Outfit calendar{% endblock %}
+{% block head %}
+<style>
+  .month-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .month-nav h2 { margin: 0; font-size: 20px; min-width: 160px; text-align: center; }
+  .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .forms .card { padding: 16px 18px; }
+  .forms h3 { margin: 0 0 10px; font-size: 16px; }
+  .field { margin-bottom: 10px; }
+  .pill.planned { background: #e8f0fe; }
+  .pill.worn { background: var(--ok-soft); color: var(--ok); }
+  .pill.cancelled { background: #eef0f3; color: var(--muted); text-decoration: line-through; }
+  td.actions { white-space: nowrap; }
+  td.actions form { display: inline; }
+  tr.day-head td { background: var(--accent-soft); font-weight: 600; }
+  tr.day-head.today td { border-left: 4px solid var(--accent); }
+  section.block { margin-top: 28px; }
+  section.block h2 { font-size: 18px; margin: 0 0 8px; }
+</style>
+{% endblock %}
+{% block content %}
+<h1>Outfit calendar</h1>
+<p class="sub">Plan outfits for a date, mark them as worn and keep track of what you wear.</p>
+
+<div class="forms">
+  <form class="card" method="post" action="{{ url_for('plans.create_plan') }}">
+    <h3>Plan an outfit</h3>
+    <div class="field {{ 'has-error' if errors.outfit_id }}">
+      <label for="outfit_id">Outfit</label>
+      <select id="outfit_id" name="outfit_id" required>
+        <option value="">Choose an outfit...</option>
+        {% for o in outfits %}
+        <option value="{{ o.outfit_id }}" {{ 'selected' if form.get('outfit_id')|string == o.outfit_id|string }}>{{ o.name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.outfit_id %}<div class="error-text">{{ errors.outfit_id }}</div>{% endif %}
+      {% if not outfits %}<div class="muted">You have no outfits yet.</div>{% endif %}
+    </div>
+    <div class="field {{ 'has-error' if errors.plan_date }}">
+      <label for="plan_date">Date</label>
+      <input type="date" id="plan_date" name="plan_date" required
+             value="{{ form.get('plan_date') or today.isoformat() }}">
+      {% if errors.plan_date %}<div class="error-text">{{ errors.plan_date }}</div>{% endif %}
+    </div>
+    <div class="field {{ 'has-error' if errors.note }}">
+      <label for="note">Note (optional)</label>
+      <input type="text" id="note" name="note" maxlength="255" value="{{ form.get('note') or '' }}">
+      {% if errors.note %}<div class="error-text">{{ errors.note }}</div>{% endif %}
+    </div>
+    <button class="btn primary" type="submit">Add to calendar</button>
+  </form>
+
+  <form class="card" method="post" action="{{ url_for('plans.add_wear') }}">
+    <h3>Record wearing one item</h3>
+    <div class="field {{ 'has-error' if errors.item_id }}">
+      <label for="item_id">Item</label>
+      <select id="item_id" name="item_id" required>
+        <option value="">Choose an item...</option>
+        {% for i in items %}
+        <option value="{{ i.item_id }}" {{ 'selected' if form.get('wear_item_id')|string == i.item_id|string }}>{{ i.name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.item_id %}<div class="error-text">{{ errors.item_id }}</div>{% endif %}
+    </div>
+    <div class="field {{ 'has-error' if errors.worn_date }}">
+      <label for="worn_date">Day worn</label>
+      <input type="date" id="worn_date" name="worn_date" required max="{{ today.isoformat() }}"
+             value="{{ form.get('wear_date') or today.isoformat() }}">
+      {% if errors.worn_date %}<div class="error-text">{{ errors.worn_date }}</div>{% endif %}
+    </div>
+    <button class="btn primary" type="submit">Save wear record</button>
+  </form>
+</div>
+
+<div class="month-nav">
+  <a class="btn small" href="{{ url_for('plans.calendar_page', month=prev_month) }}">&larr; Previous</a>
+  <h2>{{ month_first.strftime('%B %Y') }}</h2>
+  <a class="btn small" href="{{ url_for('plans.calendar_page', month=next_month) }}">Next &rarr;</a>
+  <a class="btn small" href="{{ url_for('plans.calendar_page') }}">This month</a>
+  <span class="muted">{{ plan_count }} plan{{ '' if plan_count == 1 else 's' }}</span>
+</div>
+
+<div class="card" style="overflow-x:auto">
+  <table class="grid">
+    <thead>
+      <tr><th>Outfit</th><th>Items</th><th>Status</th><th>Note</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for day, day_plans in days %}
+      <tr class="day-head {{ 'today' if day == today }}">
+        <td colspan="5">{{ day.strftime('%A, %d %B %Y') }}{{ ' (today)' if day == today }}</td>
+      </tr>
+      {% for p in day_plans %}
+      <tr>
+        <td>{{ p.outfit_name }}</td>
+        <td>{{ p.item_count }}{% if p.status == 'worn' %} <span class="muted">({{ p.logged_count }} logged)</span>{% endif %}</td>
+        <td><span class="pill {{ p.status }}">{{ p.status }}</span></td>
+        <td>{{ p.note or '' }}</td>
+        <td class="actions">
+          {% if p.status == 'planned' %}
+            <a class="btn small" href="{{ url_for('plans.edit_plan', plan_id=p.plan_id) }}">Edit</a>
+            {% if p.plan_date <= today %}
+            <form method="post" action="{{ url_for('plans.mark_worn', plan_id=p.plan_id) }}">
+              <button class="btn small primary" type="submit">Mark as worn</button>
+            </form>
+            {% endif %}
+            <form method="post" action="{{ url_for('plans.cancel_plan', plan_id=p.plan_id) }}">
+              <button class="btn small" type="submit">Cancel</button>
+            </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('plans.delete_plan', plan_id=p.plan_id) }}"
+                onsubmit="return confirm('Delete this plan? Wear records created from it are kept.');">
+            <button class="btn small danger" type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    {% else %}
+      <tr><td colspan="5" class="muted">No plans in {{ month_first.strftime('%B %Y') }}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<section class="block">
+  <h2>Recent wear records</h2>
+  <div class="card" style="overflow-x:auto">
+    <table class="grid">
+      <thead><tr><th>Day</th><th>Item</th><th>Source</th><th></th></tr></thead>
+      <tbody>
+      {% for w in recent_wears %}
+        <tr>
+          <td>{{ w.worn_date.strftime('%d %b %Y') }}</td>
+          <td>{{ w.item_name }}</td>
+          <td>{{ 'From a plan' if w.plan_id else 'Recorded directly' }}</td>
+          <td class="actions">
+            <form method="post" action="{{ url_for('plans.delete_wear', wear_id=w.wear_id) }}"
+                  onsubmit="return confirm('Remove this wear record?');">
+              <button class="btn small" type="submit">Remove</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">No wear records yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted"><a href="{{ url_for('plans.usage_stats') }}">See usage statistics</a></p>
+</section>
+{% endblock %}

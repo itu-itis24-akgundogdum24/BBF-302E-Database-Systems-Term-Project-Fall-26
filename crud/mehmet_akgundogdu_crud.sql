@@ -87,6 +87,7 @@ WHERE  o.outfit_id = p.outfit_id
   AND  o.user_id   = 1
   AND  p.plan_id   = 1
   AND  p.status    = 'planned'
+  AND  p.plan_date <= CURRENT_DATE      -- a future plan cannot be worn yet
 RETURNING p.plan_id;
 
 -- Step B: one WearLog row per item of the outfit. An item already
@@ -95,7 +96,9 @@ INSERT INTO WearLog (item_id, worn_date, plan_id)
 SELECT oi.item_id, p.plan_date, p.plan_id
 FROM   OutfitPlan p
 JOIN   OutfitItem oi ON oi.outfit_id = p.outfit_id
+JOIN   ClothingItem ci ON ci.item_id = oi.item_id
 WHERE  p.plan_id = 1
+  AND  (ci.purchase_date IS NULL OR ci.purchase_date <= p.plan_date)  -- not before purchase
 ON CONFLICT (item_id, worn_date) DO NOTHING;
 
 COMMIT;
@@ -116,3 +119,12 @@ FROM   WearLog w
 JOIN   ClothingItem c ON c.item_id = w.item_id
 WHERE  c.user_id = 1
 ORDER  BY w.worn_date DESC, c.name;
+
+
+-- ---------- WearLog: DELETE (remove a record made by mistake) ---------
+DELETE FROM WearLog w
+USING  ClothingItem c
+WHERE  c.item_id = w.item_id
+  AND  c.user_id = 1
+  AND  w.wear_id = 1
+RETURNING w.wear_id;
