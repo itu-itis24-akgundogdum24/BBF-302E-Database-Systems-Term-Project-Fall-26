@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ outfit.name }}{% endblock %}
+{% block content %}
+  <h1>{{ outfit.name }} {% if outfit.is_favorite %}<span class="pill">&#9733; favorite</span>{% endif %}</h1>
+  <p class="sub">
+    by {{ outfit.owner }} &middot; {{ 'Public' if outfit.is_public else 'Private' }}
+    {% if outfit.moderation_status != 'visible' %}
+      &middot; <span class="pill off">{{ outfit.moderation_status }}</span>
+      {% if outfit.moderation_note %}({{ outfit.moderation_note }}){% endif %}
+    {% endif %}
+  </p>
+  {% if outfit.description %}<p>{{ outfit.description }}</p>{% endif %}
+
+  <table class="grid card">
+    <tr><th>#</th><th>Item</th><th>Category</th><th>Season / occasion</th><th>Price</th></tr>
+    {% for item in outfit['items'] %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{% if is_owner %}<a href="{{ url_for('outfits.item_outfits', item_id=item.item_id) }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</td>
+      <td>{{ item.category }}</td>
+      <td>{{ item.season }} / {{ item.occasion }}</td>
+      <td>{{ item.price if item.price is not none else '-' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {% if is_owner %}
+  <div class="row" style="margin-top:16px">
+    <a class="btn" href="{{ url_for('outfits.edit_outfit', outfit_id=outfit.outfit_id) }}">Edit</a>
+    <form method="post" action="{{ url_for('outfits.toggle_favorite', outfit_id=outfit.outfit_id) }}">
+      <button class="btn">{{ 'Unfavorite' if outfit.is_favorite else 'Favorite' }}</button></form>
+    <form method="post" action="{{ url_for('outfits.toggle_visibility', outfit_id=outfit.outfit_id) }}">
+      <button class="btn">{{ 'Make private' if outfit.is_public else 'Make public' }}</button></form>
+    <a class="btn danger" href="{{ url_for('outfits.delete_outfit', outfit_id=outfit.outfit_id) }}">Delete</a>
+  </div>
+  {% endif %}
+
+  {% if can_moderate %}
+  <form method="post" action="{{ url_for('outfits.moderate_outfit', outfit_id=outfit.outfit_id) }}" class="card row" style="padding:14px;margin-top:16px">
+    <div style="flex:1"><label for="note">Moderation note</label>
+      <input type="text" id="note" name="note" maxlength="255" value="{{ outfit.moderation_note or '' }}"></div>
+    {% if outfit.moderation_status == 'visible' %}
+      <button class="btn danger" name="status" value="hidden">Hide</button>
+      <button class="btn" name="status" value="removed">Remove</button>
+    {% else %}
+      <button class="btn" name="status" value="visible">Restore</button>
+    {% endif %}
+  </form>
+  {% endif %}
+{% endblock %}
