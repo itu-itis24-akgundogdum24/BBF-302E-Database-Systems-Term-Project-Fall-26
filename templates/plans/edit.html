@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Edit plan{% endblock %}
+{% block content %}
+<h1>Edit plan</h1>
+<p class="sub">Change the outfit, the date or the note of a planned outfit.</p>
+<form class="card form-card stack" method="post"
+      action="{{ url_for('plans.edit_plan', plan_id=plan.plan_id) }}">
+  <div class="{{ 'has-error' if errors.outfit_id }}">
+    <label for="outfit_id">Outfit</label>
+    <select id="outfit_id" name="outfit_id" required>
+      {% for o in outfits %}
+      <option value="{{ o.outfit_id }}" {{ 'selected' if form.get('outfit_id')|string == o.outfit_id|string }}>{{ o.name }}</option>
+      {% endfor %}
+    </select>
+    {% if errors.outfit_id %}<div class="error-text">{{ errors.outfit_id }}</div>{% endif %}
+  </div>
+  <div class="{{ 'has-error' if errors.plan_date }}">
+    <label for="plan_date">Date</label>
+    <input type="date" id="plan_date" name="plan_date" required value="{{ form.get('plan_date') }}">
+    {% if errors.plan_date %}<div class="error-text">{{ errors.plan_date }}</div>{% endif %}
+  </div>
+  <div class="{{ 'has-error' if errors.note }}">
+    <label for="note">Note (optional)</label>
+    <input type="text" id="note" name="note" maxlength="255" value="{{ form.get('note') or '' }}">
+    {% if errors.note %}<div class="error-text">{{ errors.note }}</div>{% endif %}
+  </div>
+  <div>
+    <button class="btn primary" type="submit">Save changes</button>
+    <a class="btn" href="{{ url_for('plans.calendar_page', month=plan.plan_date.strftime('%Y-%m')) }}">Back to the calendar</a>
+  </div>
+</form>
+{% endblock %}

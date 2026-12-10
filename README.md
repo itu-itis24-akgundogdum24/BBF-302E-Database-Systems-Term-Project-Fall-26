@@ -57,6 +57,7 @@ HTTP 503 when the database connection check fails.
    psql -U postgres -d databee -f schema/05_outfit.sql
    psql -U postgres -d databee -f schema/06_plan_wearlog.sql
    psql -U postgres -d databee -f schema/07_role_permissions.sql
+   psql -U postgres -d databee -f schema/08_wearlog_rules.sql
    ```
 
    `USER` is a reserved word in PostgreSQL, so the user table is the quoted
@@ -220,6 +221,23 @@ Rules enforced on role changes: nobody can change their own role
 demoted, deactivated or deleted (checked inside the transaction with
 `SELECT ... FOR UPDATE`).
 
+## Outfit calendar and wear records (Mehmet Akgündoğdu)
+
+| File | Contents |
+|------|----------|
+| `schema/06_plan_wearlog.sql` | OutfitPlan and WearLog tables |
+| `schema/08_wearlog_rules.sql` | Rules that need more than a column constraint: a future plan cannot be `worn`, a wear record cannot be in the future (`CHECK`), and an item cannot be worn before its purchase date (trigger `wearlog_not_before_purchase`) |
+| `repositories/plans.py` | Parameterized raw SQL for plans, wear records, Q-05 and Q-06 |
+| `routes/plans.py`, `templates/plans/` | `/calendar` (plan, edit, cancel, delete, mark as worn, record a wear) and `/stats/usage` |
+| `seed/06_plan_wearlog.py` | About 500 plans and 1,500 wear records for the seeded outfits |
+| `crud/mehmet_akgundogdu_crud.sql`, `queries/q05_wear_stats.sql`, `queries/q06_unworn_items.sql` | The same statements with example values, runnable in `psql` |
+| `scripts/verify_plan_wearlog_m3.py`, `test_plans.py` | Constraint evidence (rolled back) and route tests |
+
+Marking a plan as worn runs in one transaction: the plan becomes `worn`, then
+one WearLog row per outfit item is inserted with `ON CONFLICT (item_id,
+worn_date) DO NOTHING`. Deleting a plan or an outfit keeps the wear records
+(`WearLog.plan_id` becomes NULL). Run `python scripts/verify_plan_wearlog_m3.py`
+to see every rule being enforced; it rolls back all of its test rows.
 ## Outfits (Yusuf Yiğit Yıldırım)
 
 | File | Contents |

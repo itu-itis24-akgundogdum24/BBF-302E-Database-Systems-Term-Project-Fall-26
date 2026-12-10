@@ -9,6 +9,7 @@ from routes.admin import admin_bp
 from routes.auth import auth_bp
 from routes.catalog import catalog_bp
 from routes.items import items_bp
+from routes.plans import plans_bp
 from routes.outfits import outfits_bp
 
 load_dotenv()
@@ -45,6 +46,8 @@ def create_app():
     app.register_blueprint(items_bp)
     app.register_blueprint(catalog_bp)
 
+    # Outfit calendar, wear records and usage statistics (Mehmet Akgündoğdu): routes/plans.py
+    app.register_blueprint(plans_bp)
     # Outfits, public feed and outfit moderation (Yusuf): routes/outfits.py
     app.register_blueprint(outfits_bp)
 
