@@ -31,3 +31,31 @@ CREATE TABLE OutfitItem (
 );
 
 CREATE INDEX idx_outfititem_item ON OutfitItem (item_id);
+
+-- Public outfit feed (Q-04): only visible public outfits, newest first.
+CREATE INDEX idx_outfit_public_feed ON Outfit (created_at DESC)
+    WHERE is_public AND moderation_status = 'visible';
+
+-- An outfit always has at least one item. When the last item of an outfit is
+-- deleted (for example the clothing item itself is deleted and OutfitItem
+-- goes with it by ON DELETE CASCADE), the empty outfit is deleted as well.
+-- The trigger is deferred to COMMIT, so editing an outfit (delete all items,
+-- then insert the new ones in the same transaction) is not affected.
+CREATE OR REPLACE FUNCTION delete_empty_outfit()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM Outfit o
+    WHERE o.outfit_id = OLD.outfit_id
+      AND NOT EXISTS (SELECT 1 FROM OutfitItem oi WHERE oi.outfit_id = OLD.outfit_id);
+    RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS outfititem_keep_outfit_not_empty ON OutfitItem;
+CREATE CONSTRAINT TRIGGER outfititem_keep_outfit_not_empty
+AFTER DELETE OR UPDATE OF outfit_id ON OutfitItem
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION delete_empty_outfit();
