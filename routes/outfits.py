@@ -64,10 +64,11 @@ def _save(action, data, item_ids, errors):
 
 
 def _render_form(mode, values, selected, errors=None, outfit=None, status=200):
+    plan_count = outfit_repo.count_plans(outfit["outfit_id"]) if outfit else 0
     return render_template(
         "outfits/form.html", mode=mode, values=values, selected=set(selected),
         items=outfit_repo.list_wardrobe_choices(g.user["user_id"]),
-        errors=errors or {}, outfit=outfit), status
+        errors=errors or {}, outfit=outfit, plan_count=plan_count), status
 
 
 def _own_outfit_or_abort(outfit_id):

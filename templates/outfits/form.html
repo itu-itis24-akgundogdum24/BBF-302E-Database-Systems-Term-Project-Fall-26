@@ -3,6 +3,10 @@
 {% block content %}
   <h1>{{ 'New outfit' if mode == 'create' else 'Edit “' ~ outfit.name ~ '”' }}</h1>
   <p class="sub">The outfit and its items are saved together in one transaction.</p>
+  {% if plan_count %}
+  <p class="card" style="padding:12px">This outfit is used in {{ plan_count }} calendar plan{{ '' if plan_count == 1 else 's' }}.
+    Wear records that were already logged keep the items that were actually worn; open plans will use the new item list.</p>
+  {% endif %}
   <form method="post" class="card stack" style="padding:20px">
     <div class="{{ 'has-error' if errors.name }}">
       <label for="name">Name</label>

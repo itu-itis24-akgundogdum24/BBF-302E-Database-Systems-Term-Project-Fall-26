@@ -242,11 +242,12 @@ to see every rule being enforced; it rolls back all of its test rows.
 
 | File | Contents |
 |------|----------|
-| `schema/05_outfit.sql` | Outfit and OutfitItem (Outfit M:N ClothingItem) |
+| `schema/05_outfit.sql` | Outfit and OutfitItem (Outfit M:N ClothingItem), the public feed index and a deferred trigger that deletes an outfit when its last item is deleted |
 | `seed/05_outfits.py` | Rule-based outfits from real items: top + bottom or a dress, plus shoes, all with the same season and occasion; a few public outfits are hidden by `demo_moderator` |
 | `repositories/outfits.py` | Parameterized raw SQL for outfits, Q-03 and Q-04 |
 | `routes/outfits.py`, `templates/outfits/` | Outfit pages, public feed and moderation |
 | `crud/yusuf_crud.sql`, `queries/q03_outfits_with_item.sql`, `queries/q04_public_outfits.sql` | CRUD and query examples for psql |
+| `test_outfits.py` | Route tests for the outfit pages, public feed and moderation |
 
 Creating or editing an outfit is one transaction: the Outfit row and all OutfitItem rows are saved together. If an item belongs to another user, the same item is sent twice (OutfitItem primary key) or the outfit name is already used, the whole transaction is rolled back and the form shows the error. An outfit without items is rejected.
 
