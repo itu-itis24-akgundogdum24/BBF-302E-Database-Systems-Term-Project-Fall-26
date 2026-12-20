@@ -93,7 +93,9 @@ def main():
     print(f"Schema ready: {table_count} tables.")
 
     if args.seed:
-        print("\nLoading sample data (seed/run_all.py):")
+        # Flush first: when the output goes to a file or a pipe, Python
+        # buffers it, and the seed script's lines would appear before ours.
+        print("\nLoading sample data (seed/run_all.py):", flush=True)
         result = subprocess.run([sys.executable, str(PROJECT_ROOT / "seed" / "run_all.py")],
                                 cwd=PROJECT_ROOT, check=False)
         sys.exit(result.returncode)
