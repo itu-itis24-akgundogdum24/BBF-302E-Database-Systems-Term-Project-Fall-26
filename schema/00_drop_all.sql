@@ -1,6 +1,7 @@
 -- Remove the trigger functions before dropping their tables.
 DROP FUNCTION IF EXISTS prevent_category_cycle() CASCADE;
 DROP FUNCTION IF EXISTS prevent_wear_before_purchase() CASCADE;
+DROP FUNCTION IF EXISTS delete_empty_outfit() CASCADE;
 
 -- Drop in reverse foreign-key order.
 DROP TABLE IF EXISTS WearLog CASCADE;

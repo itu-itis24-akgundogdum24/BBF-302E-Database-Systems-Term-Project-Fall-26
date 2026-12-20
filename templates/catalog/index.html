@@ -90,7 +90,7 @@
                   {{ 'Deactivate' if record.is_active else 'Activate' }}
                 </button>
               </form>
-              {% if is_admin %}
+              {% if has_permission('delete_reference_data') %}
               <form method="post"
                     action="{{ url_for('catalog.delete_reference', resource=resource, record_id=record_id) }}"
                     onsubmit='return confirm({{ ("Delete " ~ record.name ~ " permanently?")|tojson }});'>

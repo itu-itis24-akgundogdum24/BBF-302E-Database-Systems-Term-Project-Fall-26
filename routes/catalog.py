@@ -1,7 +1,22 @@
-"""Reference-data management (FR-4) and wardrobe summary (Q-01)."""
+"""Reference-data management (FR-4) and wardrobe summary (Q-01).
 
-import os
-from functools import wraps
+Responsible: Mehmet Ali Türkoğlu
+
+Routes
+    GET   /catalog                                  list categories, brands, seasons
+    POST  /catalog/<resource>/create                add a value
+    POST  /catalog/<resource>/<id>/update           rename (category: also move)
+    POST  /catalog/<resource>/<id>/active           deactivate / reactivate
+    POST  /catalog/<resource>/<id>/delete           delete permanently
+    GET   /wardrobe/summary[?format=json]           Q-01 ROLLUP summary
+
+Access control (NFR-1) comes from the database, not from role names:
+routes/auth.py loads the logged-in user's permissions from RolePermission on
+every request, and permission_required() answers 403 when a code is missing.
+    manage_reference_data   Content Moderator, Admin   (view, add, edit, deactivate)
+    delete_reference_data   Admin                      (permanent delete)
+A guest is redirected to /login by login_required.
+"""
 
 import psycopg2
 from flask import (
@@ -14,7 +29,6 @@ from flask import (
     redirect,
     render_template,
     request,
-    session,
     url_for,
 )
 from psycopg2 import errors as pg_errors
@@ -22,8 +36,10 @@ from psycopg2 import errors as pg_errors
 from db import get_db_connection
 from queries import catalog as catalog_queries
 from queries.wardrobe import get_wardrobe_summary
-from repositories import users as user_repo
-from routes.items import MODERATOR_ROLES, moderator_required
+from routes.auth import login_required, permission_required
+
+MANAGE_REFERENCE_DATA = "manage_reference_data"
+DELETE_REFERENCE_DATA = "delete_reference_data"
 
 catalog_bp = Blueprint("catalog", __name__)
 RESOURCES = {
@@ -31,51 +47,6 @@ RESOURCES = {
     "brand": {"label": "Brands", "singular": "Brand", "max_length": 80},
     "season": {"label": "Seasons", "singular": "Season", "max_length": 20},
 }
-
-
-def _current_user():
-    # routes/auth.py has already loaded and checked the session user.
-    if getattr(g, "user", None) is not None:
-        return g.user
-    if session.get("user_id") is not None:
-        return {
-            "user_id": session["user_id"],
-            "role": session.get("role") or session.get("role_name"),
-        }
-
-    dev_user_id = os.getenv("DEV_USER_ID", "").strip()
-    if current_app.debug and dev_user_id.isdigit():
-        user = user_repo.get_user(int(dev_user_id))
-        if user and user["is_active"]:
-            return {"user_id": user["user_id"], "role": user["role_name"]}
-    return None
-
-
-@catalog_bp.before_request
-def require_login():
-    g.user = _current_user()
-    if g.user is None:
-        abort(401, "Please sign in to access this page.")
-
-
-def admin_required(view):
-    @wraps(view)
-    def wrapper(*args, **kwargs):
-        if g.user["role"] != "Admin":
-            abort(403, "Only an Admin can permanently delete reference data.")
-        return view(*args, **kwargs)
-
-    return wrapper
-
-
-@catalog_bp.context_processor
-def inject_user():
-    user = getattr(g, "user", None)
-    return {
-        "current_user": user,
-        "is_moderator": bool(user and user["role"] in MODERATOR_ROLES),
-        "is_admin": bool(user and user["role"] == "Admin"),
-    }
 
 
 def _resource_or_404(resource):
@@ -131,7 +102,7 @@ def _flash_database_constraint(error):
 
 
 @catalog_bp.get("/catalog")
-@moderator_required
+@permission_required(MANAGE_REFERENCE_DATA)
 def catalog_index():
     with get_db_connection() as connection:
         records = {
@@ -148,7 +119,7 @@ def catalog_index():
 
 
 @catalog_bp.post("/catalog/<resource>/create")
-@moderator_required
+@permission_required(MANAGE_REFERENCE_DATA)
 def create_reference(resource):
     _resource_or_404(resource)
     name = _name_or_flash(resource)
@@ -170,7 +141,7 @@ def create_reference(resource):
 
 
 @catalog_bp.post("/catalog/<resource>/<int:record_id>/update")
-@moderator_required
+@permission_required(MANAGE_REFERENCE_DATA)
 def update_reference(resource, record_id):
     _resource_or_404(resource)
     name = _name_or_flash(resource)
@@ -194,7 +165,7 @@ def update_reference(resource, record_id):
 
 
 @catalog_bp.post("/catalog/<resource>/<int:record_id>/active")
-@moderator_required
+@permission_required(MANAGE_REFERENCE_DATA)
 def set_reference_active(resource, record_id):
     _resource_or_404(resource)
     raw_value = request.form.get("is_active")
@@ -216,7 +187,7 @@ def set_reference_active(resource, record_id):
 
 
 @catalog_bp.post("/catalog/<resource>/<int:record_id>/delete")
-@admin_required
+@permission_required(DELETE_REFERENCE_DATA)
 def delete_reference(resource, record_id):
     _resource_or_404(resource)
     try:
@@ -234,6 +205,7 @@ def delete_reference(resource, record_id):
 
 
 @catalog_bp.get("/wardrobe/summary")
+@login_required
 def wardrobe_summary():
     try:
         with get_db_connection() as connection:
