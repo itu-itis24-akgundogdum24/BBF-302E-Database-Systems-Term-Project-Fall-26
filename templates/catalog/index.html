@@ -24,7 +24,7 @@
   <section class="card catalog-card">
     <h2>{{ details.label }}</h2>
     <form class="catalog-form" method="post"
-          action="{{ url_for('catalog.create_reference', resource=resource) }}">
+          action="{{ url_for('catalog.create_reference', resource=resource) }}">{{ csrf_field() }}
       <div>
         <label for="new-{{ resource }}">Add {{ resource }}</label>
         <input id="new-{{ resource }}" type="text" name="name"
@@ -60,7 +60,7 @@
         <tr class="{{ '' if record.is_active else 'inactive' }}">
           <td>
             <form class="actions" method="post"
-                  action="{{ url_for('catalog.update_reference', resource=resource, record_id=record_id) }}">
+                  action="{{ url_for('catalog.update_reference', resource=resource, record_id=record_id) }}">{{ csrf_field() }}
               <input type="text" name="name" value="{{ record.name }}"
                      maxlength="{{ details.max_length }}" required aria-label="Name">
               {% if resource == 'category' %}
@@ -84,7 +84,7 @@
           <td>
             <div class="actions">
               <form method="post"
-                    action="{{ url_for('catalog.set_reference_active', resource=resource, record_id=record_id) }}">
+                    action="{{ url_for('catalog.set_reference_active', resource=resource, record_id=record_id) }}">{{ csrf_field() }}
                 <input type="hidden" name="is_active" value="{{ 'false' if record.is_active else 'true' }}">
                 <button class="btn small" type="submit">
                   {{ 'Deactivate' if record.is_active else 'Activate' }}
@@ -93,7 +93,7 @@
               {% if has_permission('delete_reference_data') %}
               <form method="post"
                     action="{{ url_for('catalog.delete_reference', resource=resource, record_id=record_id) }}"
-                    onsubmit='return confirm({{ ("Delete " ~ record.name ~ " permanently?")|tojson }});'>
+                    onsubmit='return confirm({{ ("Delete " ~ record.name ~ " permanently?")|tojson }});'>{{ csrf_field() }}
                 <button class="btn small danger" type="submit">Delete</button>
               </form>
               {% endif %}

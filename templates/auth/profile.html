@@ -9,7 +9,7 @@
   </p>
 
   <div class="row" style="align-items: stretch;">
-    <form method="post" action="{{ url_for('auth.change_email') }}" class="card form-card stack">
+    <form method="post" action="{{ url_for('auth.change_email') }}" class="card form-card stack">{{ csrf_field() }}
       <h3 style="margin:0">E-mail</h3>
       <div>
         <label for="email">E-mail address</label>
@@ -18,7 +18,7 @@
       <button class="btn primary" type="submit">Save e-mail</button>
     </form>
 
-    <form method="post" action="{{ url_for('auth.change_password') }}" class="card form-card stack">
+    <form method="post" action="{{ url_for('auth.change_password') }}" class="card form-card stack">{{ csrf_field() }}
       <h3 style="margin:0">Password</h3>
       <div><label for="current_password">Current password</label>
         <input type="password" id="current_password" name="current_password" autocomplete="current-password" required></div>
@@ -47,7 +47,7 @@
   </table>
 
   <h2>Delete my account</h2>
-  <form method="post" action="{{ url_for('auth.delete_account') }}" class="card form-card stack">
+  <form method="post" action="{{ url_for('auth.delete_account') }}" class="card form-card stack">{{ csrf_field() }}
     <p class="muted" style="margin:0">This deletes your wardrobe, outfits, plans and wear history for good.</p>
     <div><label for="del_password">Type your password to confirm</label>
       <input type="password" id="del_password" name="password" autocomplete="current-password" required></div>

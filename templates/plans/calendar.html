@@ -24,7 +24,7 @@
 <p class="sub">Plan outfits for a date, mark them as worn and keep track of what you wear.</p>
 
 <div class="forms">
-  <form class="card" method="post" action="{{ url_for('plans.create_plan') }}">
+  <form class="card" method="post" action="{{ url_for('plans.create_plan') }}">{{ csrf_field() }}
     <h3>Plan an outfit</h3>
     <div class="field {{ 'has-error' if errors.outfit_id }}">
       <label for="outfit_id">Outfit</label>
@@ -51,7 +51,7 @@
     <button class="btn primary" type="submit">Add to calendar</button>
   </form>
 
-  <form class="card" method="post" action="{{ url_for('plans.add_wear') }}">
+  <form class="card" method="post" action="{{ url_for('plans.add_wear') }}">{{ csrf_field() }}
     <h3>Record wearing one item</h3>
     <div class="field {{ 'has-error' if errors.item_id }}">
       <label for="item_id">Item</label>
@@ -101,16 +101,16 @@
           {% if p.status == 'planned' %}
             <a class="btn small" href="{{ url_for('plans.edit_plan', plan_id=p.plan_id) }}">Edit</a>
             {% if p.plan_date <= today %}
-            <form method="post" action="{{ url_for('plans.mark_worn', plan_id=p.plan_id) }}">
+            <form method="post" action="{{ url_for('plans.mark_worn', plan_id=p.plan_id) }}">{{ csrf_field() }}
               <button class="btn small primary" type="submit">Mark as worn</button>
             </form>
             {% endif %}
-            <form method="post" action="{{ url_for('plans.cancel_plan', plan_id=p.plan_id) }}">
+            <form method="post" action="{{ url_for('plans.cancel_plan', plan_id=p.plan_id) }}">{{ csrf_field() }}
               <button class="btn small" type="submit">Cancel</button>
             </form>
           {% endif %}
           <form method="post" action="{{ url_for('plans.delete_plan', plan_id=p.plan_id) }}"
-                onsubmit="return confirm('Delete this plan? Wear records created from it are kept.');">
+                onsubmit="return confirm('Delete this plan? Wear records created from it are kept.');">{{ csrf_field() }}
             <button class="btn small danger" type="submit">Delete</button>
           </form>
         </td>
@@ -136,7 +136,7 @@
           <td>{{ 'From a plan' if w.plan_id else 'Recorded directly' }}</td>
           <td class="actions">
             <form method="post" action="{{ url_for('plans.delete_wear', wear_id=w.wear_id) }}"
-                  onsubmit="return confirm('Remove this wear record?');">
+                  onsubmit="return confirm('Remove this wear record?');">{{ csrf_field() }}
               <button class="btn small" type="submit">Remove</button>
             </form>
           </td>

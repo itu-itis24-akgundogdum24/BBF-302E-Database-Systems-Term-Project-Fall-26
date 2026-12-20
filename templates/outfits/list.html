@@ -27,9 +27,9 @@
         {% if outfit.moderation_status != 'visible' %}<span class="pill off">{{ outfit.moderation_status }} by moderator</span>{% endif %}
       </td>
       <td style="white-space:nowrap">
-        <form style="display:inline" method="post" action="{{ url_for('outfits.toggle_favorite', outfit_id=outfit.outfit_id) }}">
+        <form style="display:inline" method="post" action="{{ url_for('outfits.toggle_favorite', outfit_id=outfit.outfit_id) }}">{{ csrf_field() }}
           <button class="btn small">{{ 'Unfavorite' if outfit.is_favorite else 'Favorite' }}</button></form>
-        <form style="display:inline" method="post" action="{{ url_for('outfits.toggle_visibility', outfit_id=outfit.outfit_id) }}">
+        <form style="display:inline" method="post" action="{{ url_for('outfits.toggle_visibility', outfit_id=outfit.outfit_id) }}">{{ csrf_field() }}
           <button class="btn small">{{ 'Make private' if outfit.is_public else 'Make public' }}</button></form>
       </td>
     </tr>

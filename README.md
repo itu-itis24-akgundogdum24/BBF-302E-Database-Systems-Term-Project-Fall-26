@@ -241,6 +241,14 @@ Other blueprints can protect a page with
 `@permission_required("moderate_outfits")`. Permission codes are in
 `schema/07_role_permissions.sql`.
 
+CSRF protection: every POST form must contain `{{ csrf_field() }}` right
+after its `<form ...>` tag. `routes/auth.py` keeps one random token per
+session and rejects any POST/PUT/PATCH/DELETE without it (HTTP 400) before
+the view or any SQL runs. JavaScript requests can send the token in the
+`X-CSRF-Token` header (`{{ csrf_token() }}` gives the value). The route tests
+run with `app.testing`, which turns the check off; `test_csrf.py` turns it
+on and also checks that no POST form in `templates/` is missing the field.
+
 Data: sign in to Kaggle, open the
 [H&M Personalized Fashion Recommendations](https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/data)
 competition, accept its rules, download only `customers.csv` and put it at

@@ -27,16 +27,16 @@
   {% if is_owner %}
   <div class="row" style="margin-top:16px">
     <a class="btn" href="{{ url_for('outfits.edit_outfit', outfit_id=outfit.outfit_id) }}">Edit</a>
-    <form method="post" action="{{ url_for('outfits.toggle_favorite', outfit_id=outfit.outfit_id) }}">
+    <form method="post" action="{{ url_for('outfits.toggle_favorite', outfit_id=outfit.outfit_id) }}">{{ csrf_field() }}
       <button class="btn">{{ 'Unfavorite' if outfit.is_favorite else 'Favorite' }}</button></form>
-    <form method="post" action="{{ url_for('outfits.toggle_visibility', outfit_id=outfit.outfit_id) }}">
+    <form method="post" action="{{ url_for('outfits.toggle_visibility', outfit_id=outfit.outfit_id) }}">{{ csrf_field() }}
       <button class="btn">{{ 'Make private' if outfit.is_public else 'Make public' }}</button></form>
     <a class="btn danger" href="{{ url_for('outfits.delete_outfit', outfit_id=outfit.outfit_id) }}">Delete</a>
   </div>
   {% endif %}
 
   {% if can_moderate %}
-  <form method="post" action="{{ url_for('outfits.moderate_outfit', outfit_id=outfit.outfit_id) }}" class="card row" style="padding:14px;margin-top:16px">
+  <form method="post" action="{{ url_for('outfits.moderate_outfit', outfit_id=outfit.outfit_id) }}" class="card row" style="padding:14px;margin-top:16px">{{ csrf_field() }}
     <div style="flex:1"><label for="note">Moderation note</label>
       <input type="text" id="note" name="note" maxlength="255" value="{{ outfit.moderation_note or '' }}"></div>
     {% if outfit.moderation_status == 'visible' %}

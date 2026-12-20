@@ -4,7 +4,7 @@
 <h1>Edit plan</h1>
 <p class="sub">Change the outfit, the date or the note of a planned outfit.</p>
 <form class="card form-card stack" method="post"
-      action="{{ url_for('plans.edit_plan', plan_id=plan.plan_id) }}">
+      action="{{ url_for('plans.edit_plan', plan_id=plan.plan_id) }}">{{ csrf_field() }}
   <div class="{{ 'has-error' if errors.outfit_id }}">
     <label for="outfit_id">Outfit</label>
     <select id="outfit_id" name="outfit_id" required>

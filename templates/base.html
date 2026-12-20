@@ -119,7 +119,7 @@
         {% if current_user %}
           {{ current_user.username }} &middot; {{ current_user.role }}
           <a href="{{ url_for('auth.profile') }}">Profile</a>
-          <form method="post" action="{{ url_for('auth.logout') }}"><button type="submit">Log out</button></form>
+          <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf_field() }}<button type="submit">Log out</button></form>
         {% else %}
           <a href="{{ url_for('auth.login') }}">Log in</a>
           <a href="{{ url_for('auth.register') }}">Register</a>
