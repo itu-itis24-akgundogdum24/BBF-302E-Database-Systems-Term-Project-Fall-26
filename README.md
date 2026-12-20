@@ -79,7 +79,7 @@ HTTP 503 when the database connection check fails.
    `REFERENCES "User"(user_id)`.
 
    `schema/00_drop_all.sql` is a destructive reset script: it drops all
-   project tables and the category-cycle trigger function. Do not run it
+   project tables and their trigger functions. Do not run it
    against a database whose data you need to keep.
 
 3. Load sample data (run from the project root, after all schema files):
@@ -93,6 +93,21 @@ HTTP 503 when the database connection check fails.
    "Users, roles and permissions" below). It creates 200 users from real,
    anonymized H&M customer records and three demo accounts (`demo_admin`,
    `demo_moderator`, `demo_user`) with the password `DataBee123!`.
+
+   The seeds use fixed random seeds, so every fresh
+   `python scripts/setup_db.py --reset --seed` gives the same counts
+   (about 1.5 minutes):
+
+   | Table | Rows | Table | Rows |
+   |-------|-----:|-------|-----:|
+   | Role | 3 | Color | 46 |
+   | "User" | 203 | Occasion | 7 |
+   | Permission | 7 | ClothingItem | 8,327 |
+   | RolePermission | 11 | Outfit | 480 |
+   | RoleAssignment | 209 | OutfitItem | 1,372 |
+   | Category | 34 | OutfitPlan | 397 |
+   | Brand | 80 | WearLog | 982 |
+   | Season | 4 | **Total** | **12,162** |
 
 ## Pages
 
