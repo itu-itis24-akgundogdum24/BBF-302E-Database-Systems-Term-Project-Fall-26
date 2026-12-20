@@ -4,7 +4,7 @@
   <h1>Delete “{{ outfit.name }}”?</h1>
   <p class="sub">The clothing items stay in your wardrobe. {{ outfit['items']|length }} outfit item rows
     {% if plan_count %}and {{ plan_count }} calendar plan{{ '' if plan_count == 1 else 's' }}{% endif %} will be removed with it.</p>
-  <form method="post" class="row">
+  <form method="post" class="row">{{ csrf_field() }}
     <button class="btn danger" type="submit">Delete outfit</button>
     <a class="btn" href="{{ url_for('outfits.outfit_detail', outfit_id=outfit.outfit_id) }}">Cancel</a>
   </form>

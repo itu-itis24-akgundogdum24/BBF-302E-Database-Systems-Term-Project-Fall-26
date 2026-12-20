@@ -4,7 +4,7 @@
   <div class="card form-card stack">
     <h1>Log in</h1>
     {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
-    <form method="post" class="stack">
+    <form method="post" class="stack">{{ csrf_field() }}
       {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
       <div>
         <label for="login">Username or e-mail</label>

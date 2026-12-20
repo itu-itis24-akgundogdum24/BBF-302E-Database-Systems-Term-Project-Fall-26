@@ -22,9 +22,20 @@ Shared helpers
     login_required             view decorator: redirect to /login
     permission_required(code)  view decorator: 403 unless the role has the
                                permission in RolePermission
+    csrf_field()               Jinja helper: hidden CSRF token input that
+                               every POST form in templates/ contains
+
+CSRF protection (NFR-1)
+    Every POST/PUT/PATCH/DELETE request must send the per-session token
+    (form field "csrf_token" or header "X-CSRF-Token"); otherwise the
+    request is rejected with 400 before any view or SQL runs. The check is
+    off while app.testing is True unless CSRF_ENABLED=True is set, so the
+    route tests can post forms directly.
 """
 
+import hmac
 import re
+import secrets
 from functools import wraps
 from urllib.parse import urlsplit
 
@@ -33,6 +44,7 @@ from flask import (
     Blueprint, abort, current_app, flash, g, redirect, render_template,
     request, session, url_for,
 )
+from markupsafe import Markup
 from psycopg2 import errors as pg_errors
 
 from repositories import users as user_repo
@@ -150,8 +162,58 @@ def _unique_field(error):
 
 
 # ======================================================================
+# CSRF protection (whole app)
+# ======================================================================
+CSRF_SESSION_KEY = "_csrf_token"
+CSRF_FORM_FIELD = "csrf_token"
+CSRF_HEADER = "X-CSRF-Token"
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def get_csrf_token():
+    """The token of the current session (created on first use)."""
+    token = session.get(CSRF_SESSION_KEY)
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session[CSRF_SESSION_KEY] = token
+    return token
+
+
+def _csrf_enabled():
+    return current_app.config.get("CSRF_ENABLED", not current_app.testing)
+
+
+@auth_bp.before_app_request
+def csrf_protect():
+    """Reject state-changing requests that do not carry the session token."""
+    if request.method not in UNSAFE_METHODS or not _csrf_enabled():
+        return None
+    expected = session.get(CSRF_SESSION_KEY)
+    sent = request.form.get(CSRF_FORM_FIELD) or request.headers.get(CSRF_HEADER)
+    if not expected or not sent or not hmac.compare_digest(expected, sent):
+        current_app.logger.warning("CSRF check failed for %s %s", request.method, request.path)
+        abort(400, description="This form has expired or was not sent from this site. "
+                               "Go back, reload the page and try again.")
+    return None
+
+
+@auth_bp.app_context_processor
+def inject_csrf_helpers():
+    def csrf_field():
+        return Markup('<input type="hidden" name="%s" value="%s">'
+                      % (CSRF_FORM_FIELD, get_csrf_token()))
+    return {"csrf_token": get_csrf_token, "csrf_field": csrf_field}
+
+
+# ======================================================================
 # Error pages
 # ======================================================================
+@auth_bp.app_errorhandler(400)
+def bad_request(error):
+    message = getattr(error, "description", None) or "The request could not be processed."
+    return render_template("error.html", code=400, message=message), 400
+
+
 @auth_bp.app_errorhandler(403)
 def forbidden(error):
     return render_template("error.html", code=403,

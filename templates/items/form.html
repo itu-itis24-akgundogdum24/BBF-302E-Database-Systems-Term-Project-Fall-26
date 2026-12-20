@@ -35,7 +35,7 @@
 {% if errors %}<div class="flash error">Please correct the highlighted fields.</div>{% endif %}
 
 <form class="card item-form" method="post" enctype="multipart/form-data" novalidate
-      action="{{ url_for('items.create_item') if mode == 'create' else url_for('items.edit_item', item_id=item.item_id) }}">
+      action="{{ url_for('items.create_item') if mode == 'create' else url_for('items.edit_item', item_id=item.item_id) }}">{{ csrf_field() }}
   <div class="full {{ 'has-error' if errors.name }}">
     <label for="name">Name</label>
     <input type="text" id="name" name="name" maxlength="100" required
