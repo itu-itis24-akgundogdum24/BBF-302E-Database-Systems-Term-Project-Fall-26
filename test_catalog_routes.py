@@ -38,6 +38,25 @@ def constraint_error(error_class, constraint):
     return Error("test")
 
 
+def rollup_row(parent, sub, brand, flags, count, price):
+    return {
+        "parent_cat": parent, "sub_cat": sub, "brand_name": brand,
+        "parent_cat_is_total": flags[0], "sub_cat_is_total": flags[1],
+        "brand_is_total": flags[2], "item_count": count, "total_price": Decimal(price),
+    }
+
+
+# A small Q-01 result in the order PostgreSQL returns it.
+SUMMARY_ROWS = [
+    rollup_row("Apparel", "Topwear", "Nike", (0, 0, 0), 2, "700.50"),
+    rollup_row("Apparel", "Topwear", "Puma", (0, 0, 0), 1, "300.00"),
+    rollup_row("Apparel", "Topwear", None, (0, 0, 1), 3, "1000.50"),
+    rollup_row("Apparel", None, None, (0, 1, 1), 3, "1000.50"),
+    rollup_row("Footwear", None, None, (0, 1, 1), 1, "250.00"),
+    rollup_row(None, None, None, (1, 1, 1), 4, "1250.50"),
+]
+
+
 class CatalogRouteTests(unittest.TestCase):
     def setUp(self):
         env = patch.dict(os.environ, {"DEV_USER_ID": "", "DATABASE_URL": ""})
@@ -241,8 +260,23 @@ class CatalogRouteTests(unittest.TestCase):
 
         html_response = self.client.get("/wardrobe/summary")
         self.assertEqual(html_response.status_code, 200)
-        self.assertIn(b"Grand total", html_response.data)
+        self.assertIn(b"Your wardrobe is empty", html_response.data)
         get_summary.assert_has_calls([call(self.connection, 23), call(self.connection, 23)])
+
+    @patch("routes.catalog.get_wardrobe_summary")
+    def test_q01_page_groups_rows_by_category_and_keeps_raw_rollup(self, get_summary):
+        get_summary.return_value = SUMMARY_ROWS
+        self.login_registered()
+
+        page = self.client.get("/wardrobe/summary").data.decode()
+
+        self.assertIn("Apparel", page)
+        self.assertIn("Topwear", page)
+        self.assertIn("1,250.50", page)          # grand total, thousands separator
+        self.assertIn("Show the raw query result (6 rows", page)
+        self.assertIn("Grand total", page)
+        # Apparel (1,000.50) is worth more than Footwear (250.00), so it comes first.
+        self.assertLess(page.index("<h2>Apparel"), page.index("<h2>Footwear"))
 
 
 if __name__ == "__main__":
