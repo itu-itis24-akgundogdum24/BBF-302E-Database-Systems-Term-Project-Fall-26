@@ -43,8 +43,22 @@ HTTP 503 when the database connection check fails.
    psql -U postgres -c "CREATE DATABASE databee;"
    ```
 
-2. Run the schema files **in number order**. Each file creates the tables of
-   one team member; later files reference tables created by earlier ones:
+2. Create the tables. The quickest way is one command; it runs every schema
+   file below in order inside **one transaction** (if a file fails, nothing is
+   created) and does not need `psql` on the PATH:
+
+   ```powershell
+   python scripts/setup_db.py                  # empty database
+   python scripts/setup_db.py --reset          # drop all DataBee tables first (deletes data)
+   python scripts/setup_db.py --reset --seed   # ... then load the sample data (step 3)
+   ```
+
+   `--seed` first checks that `seed/styles.csv` and `seed/customers.csv`
+   exist and stops without changing anything if one is missing.
+
+   The same files can also be run by hand **in number order**. Each file
+   creates the tables of one team member; later files reference tables
+   created by earlier ones:
 
    ```powershell
    psql -U postgres -d databee -f schema/01_role_user.sql
@@ -98,7 +112,7 @@ HTTP 503 when the database connection check fails.
 | `GET, POST /items/<id>/edit` | Edit an item / replace or remove its photo |
 | `GET, POST /items/<id>/delete` | Confirm and delete an item (lists the outfits that contain it) |
 | `GET, POST /colors` | Color palette with usage statistics (Q-08); moderators add, edit and deactivate colors, admins delete unused ones |
-| `GET /catalog` | Category, Brand and Season management for moderators/admins |
+| `GET /catalog` | Category, Brand and Season management (`manage_reference_data`: moderators and admins); `POST /catalog/<resource>/create`, `.../<id>/update`, `.../<id>/active`; `.../<id>/delete` needs `delete_reference_data` (admins) |
 | `GET /wardrobe/summary` | Logged-in user's Q-01 wardrobe summary (HTML); `?format=json` returns JSON |
 | `GET /outfits` | The logged-in user's outfits (`?favorites=1` for favorites only) |
 | `GET, POST /outfits/new` | Create an outfit and its items in one transaction |
@@ -156,7 +170,9 @@ already initialized database without recreating or dropping Category.
 
 Parameterized Category, Brand and Season CRUD helpers are in
 `queries/catalog.py`; moderators can add, edit and activate/deactivate values,
-while permanent deletion is restricted to Admin. Category parent names are
+while permanent deletion is restricted to Admin. `routes/catalog.py` checks the
+permission codes `manage_reference_data` and `delete_reference_data` from
+`RolePermission` with the shared `permission_required` decorator. Category parent names are
 listed with a self-join, and the database trigger rejects multi-level cycles.
 Q-01 is in `queries/wardrobe_summary.sql` and is executed by
 `queries.wardrobe.get_wardrobe_summary(connection, user_id)`.
