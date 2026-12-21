@@ -12,6 +12,7 @@ from db import get_db_connection
 MAX_ITEMS = 20
 PUBLIC_PAGE_SIZE = 20
 MODERATION_STATUSES = ("visible", "hidden", "removed")
+PREVIEW_COUNT = 4  # photos shown per outfit on the list pages
 
 
 class OutfitRuleError(Exception):
@@ -46,7 +47,8 @@ def list_user_outfits(user_id, favorites_only=False):
             """
             SELECT o.outfit_id, o.name, o.is_favorite, o.is_public, o.moderation_status,
                    o.created_at, COUNT(oi.item_id) AS item_count,
-                   STRING_AGG(ci.name, ', ' ORDER BY oi.display_order) AS items
+                   STRING_AGG(ci.name, ', ' ORDER BY oi.display_order) AS items,
+                   (ARRAY_AGG(ci.image_path ORDER BY oi.display_order))[1:%s] AS previews
             FROM Outfit o
             LEFT JOIN OutfitItem oi  ON oi.outfit_id = o.outfit_id
             LEFT JOIN ClothingItem ci ON ci.item_id = oi.item_id
@@ -54,7 +56,7 @@ def list_user_outfits(user_id, favorites_only=False):
             GROUP BY o.outfit_id
             ORDER BY o.is_favorite DESC, o.created_at DESC
             """,
-            (user_id, favorites_only),
+            (PREVIEW_COUNT, user_id, favorites_only),
         )
         return cur.fetchall()
 
@@ -131,6 +133,7 @@ def public_outfits(page=1, page_size=PUBLIC_PAGE_SIZE):
                    COUNT(oi.item_id)          AS item_count,
                    COALESCE(SUM(ci.price), 0) AS total_price,
                    o.created_at,
+                   (ARRAY_AGG(ci.image_path ORDER BY oi.display_order))[1:%s] AS previews,
                    COUNT(*) OVER ()           AS total_count
             FROM Outfit o
             JOIN "User" u        ON u.user_id = o.user_id
@@ -142,7 +145,7 @@ def public_outfits(page=1, page_size=PUBLIC_PAGE_SIZE):
             ORDER BY o.created_at DESC, o.outfit_id DESC
             LIMIT %s OFFSET %s
             """,
-            (page_size, (max(page, 1) - 1) * page_size),
+            (PREVIEW_COUNT, page_size, (max(page, 1) - 1) * page_size),
         )
         rows = cur.fetchall()
         return rows, (rows[0]["total_count"] if rows else 0)

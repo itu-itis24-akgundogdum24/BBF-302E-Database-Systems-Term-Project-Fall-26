@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% from "outfits/_thumbs.html" import thumbs, thumb_styles %}
 {% block title %}{{ outfit.name }}{% endblock %}
+{% block head %}{{ thumb_styles() }}{% endblock %}
 {% block content %}
   <h1>{{ outfit.name }} {% if outfit.is_favorite %}<span class="pill">&#9733; favorite</span>{% endif %}</h1>
   <p class="sub">
@@ -12,10 +14,11 @@
   {% if outfit.description %}<p>{{ outfit.description }}</p>{% endif %}
 
   <table class="grid card">
-    <tr><th>#</th><th>Item</th><th>Category</th><th>Season / occasion</th><th>Price</th></tr>
+    <tr><th>#</th><th>Photo</th><th>Item</th><th>Category</th><th>Season / occasion</th><th>Price</th></tr>
     {% for item in outfit['items'] %}
     <tr>
       <td>{{ loop.index }}</td>
+      <td>{{ thumbs([item.image_path]) }}</td>
       <td>{% if is_owner %}<a href="{{ url_for('outfits.item_outfits', item_id=item.item_id) }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</td>
       <td>{{ item.category }}</td>
       <td>{{ item.season }} / {{ item.occasion }}</td>

@@ -1,13 +1,16 @@
 {% extends "base.html" %}
+{% from "outfits/_thumbs.html" import thumbs, thumb_styles %}
 {% block title %}Public outfits{% endblock %}
+{% block head %}{{ thumb_styles() }}{% endblock %}
 {% block content %}
   <h1>Public outfits</h1>
   <p class="sub">{{ total }} public outfit{{ '' if total == 1 else 's' }}, newest first. Hidden outfits are not listed.</p>
   {% if outfits %}
   <table class="grid card">
-    <tr><th>Outfit</th><th>Owner</th><th>Items</th><th>Total price</th><th>Shared</th></tr>
+    <tr><th>Photos</th><th>Outfit</th><th>Owner</th><th>Items</th><th>Total price</th><th>Shared</th></tr>
     {% for outfit in outfits %}
     <tr>
+      <td>{{ thumbs(outfit.previews) }}</td>
       <td><a href="{{ url_for('outfits.outfit_detail', outfit_id=outfit.outfit_id) }}">{{ outfit.name }}</a></td>
       <td>{{ outfit.owner }}</td>
       <td>{{ outfit.item_count }}</td>
