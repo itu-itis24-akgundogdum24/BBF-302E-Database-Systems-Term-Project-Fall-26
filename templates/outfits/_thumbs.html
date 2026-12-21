@@ -1,0 +1,21 @@
+{% macro thumbs(paths) %}
+<div class="outfit-thumbs">
+  {% for path in paths %}
+  <div class="thumb{{ '' if path else ' nophoto' }}">
+    {% if path %}<img src="{{ url_for('static', filename=path) }}" alt="" loading="lazy"
+         onerror="this.parentNode.classList.add('nophoto'); this.remove();">{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro thumb_styles() %}
+<style>
+  .outfit-thumbs { display: flex; gap: 4px; }
+  .outfit-thumbs .thumb { width: 56px; height: 56px; border-radius: 6px; overflow: hidden;
+                          background: #eef0f3; display: flex; align-items: center;
+                          justify-content: center; flex: none; }
+  .outfit-thumbs .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .outfit-thumbs .thumb.nophoto::after { content: "\1F455"; color: #98a2b3; font-size: 20px; }
+</style>
+{% endmacro %}
