@@ -81,11 +81,16 @@ class OutfitsTestCase(unittest.TestCase):
         list_outfits.return_value = [{
             "outfit_id": 7, "name": "Office Monday", "is_favorite": True, "is_public": False,
             "moderation_status": "visible", "created_at": datetime(2026, 12, 1),
-            "item_count": 2, "items": "Black shirt, Jeans"}]
+            "item_count": 2, "items": "Black shirt, Jeans",
+            "previews": ["uploads/items/357.jpg", None]}]
         self.login()
         response = self.client.get("/outfits?favorites=1")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Office Monday", response.get_data(as_text=True))
+        page = response.get_data(as_text=True)
+        self.assertIn("Office Monday", page)
+        self.assertIn("/static/uploads/items/357.jpg", page)
+        self.assertEqual(page.count('class="thumb"'), 1)
+        self.assertEqual(page.count('class="thumb nophoto"'), 1)
         list_outfits.assert_called_once_with(OWNER_ID, favorites_only=True)
 
     @patch("routes.outfits.outfit_repo.create_outfit")
@@ -206,12 +211,40 @@ class OutfitsTestCase(unittest.TestCase):
     def test_public_feed_paging(self, public_outfits):
         public_outfits.return_value = ([{
             "outfit_id": 7, "name": "Office Monday", "owner": "tester", "item_count": 2,
-            "total_price": Decimal("399.80"), "created_at": datetime(2026, 12, 1)}], 41)
+            "total_price": Decimal("399.80"), "created_at": datetime(2026, 12, 1),
+            "previews": ["uploads/items/357.jpg", "uploads/items/358.png", None]}], 41)
         self.login()
         response = self.client.get("/outfits/public?page=abc")
         self.assertEqual(response.status_code, 200)
         public_outfits.assert_called_once_with(page=1)
-        self.assertIn("Page 1 of 3", response.get_data(as_text=True))
+        page = response.get_data(as_text=True)
+        self.assertIn("Page 1 of 3", page)
+        self.assertIn("/static/uploads/items/358.png", page)
+        self.assertEqual(page.count('class="thumb nophoto"'), 1)
+
+    @patch("routes.outfits.outfit_repo.get_outfit")
+    def test_detail_shows_item_photos_and_placeholder(self, get_outfit):
+        second = dict(make_outfit()["items"][0], item_id=358, name="Jeans", image_path=None)
+        first = dict(make_outfit()["items"][0], image_path="uploads/items/357.jpg")
+        get_outfit.return_value = make_outfit(items=[first, second])
+        self.login()
+        page = self.client.get("/outfits/7").get_data(as_text=True)
+        self.assertIn("/static/uploads/items/357.jpg", page)
+        self.assertEqual(page.count('class="thumb nophoto"'), 1)
+
+    @patch("repositories.outfits.get_db_connection")
+    def test_list_queries_fetch_first_photos_in_display_order(self, get_conn):
+        from repositories import outfits as repo
+        cur = get_conn.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
+        cur.fetchall.return_value = []
+        repo.list_user_outfits(OWNER_ID)
+        sql, params = cur.execute.call_args.args
+        self.assertIn("ARRAY_AGG(ci.image_path ORDER BY oi.display_order))[1:%s]", sql)
+        self.assertEqual(params, (repo.PREVIEW_COUNT, OWNER_ID, False))
+        repo.public_outfits(page=2)
+        sql, params = cur.execute.call_args.args
+        self.assertIn("ARRAY_AGG(ci.image_path ORDER BY oi.display_order))[1:%s]", sql)
+        self.assertEqual(params, (repo.PREVIEW_COUNT, repo.PUBLIC_PAGE_SIZE, repo.PUBLIC_PAGE_SIZE))
 
     @patch("routes.outfits.outfit_repo.moderate_outfit", return_value=True)
     def test_moderation_rules(self, moderate):
