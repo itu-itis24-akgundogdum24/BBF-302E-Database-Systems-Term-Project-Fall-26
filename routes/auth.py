@@ -28,7 +28,8 @@ Shared helpers
 CSRF protection (NFR-1)
     Every POST/PUT/PATCH/DELETE request must send the per-session token
     (form field "csrf_token" or header "X-CSRF-Token"); otherwise the
-    request is rejected with 400 before any view or SQL runs. The check is
+    request is rejected with 400 before the view runs (only the SELECT of
+    load_logged_in_user, which reads the session user, runs earlier). The check is
     off while app.testing is True unless CSRF_ENABLED=True is set, so the
     route tests can post forms directly.
 """

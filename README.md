@@ -244,7 +244,7 @@ Other blueprints can protect a page with
 CSRF protection: every POST form must contain `{{ csrf_field() }}` right
 after its `<form ...>` tag. `routes/auth.py` keeps one random token per
 session and rejects any POST/PUT/PATCH/DELETE without it (HTTP 400) before
-the view or any SQL runs. JavaScript requests can send the token in the
+the view runs (only the query that loads the logged-in user runs earlier). JavaScript requests can send the token in the
 `X-CSRF-Token` header (`{{ csrf_token() }}` gives the value). The route tests
 run with `app.testing`, which turns the check off; `test_csrf.py` turns it
 on and also checks that no POST form in `templates/` is missing the field.
