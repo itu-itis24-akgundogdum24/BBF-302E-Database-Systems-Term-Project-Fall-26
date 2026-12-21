@@ -35,7 +35,7 @@ from psycopg2 import errors as pg_errors
 
 from db import get_db_connection
 from queries import catalog as catalog_queries
-from queries.wardrobe import get_wardrobe_summary
+from queries.wardrobe import get_wardrobe_summary, group_wardrobe_summary
 from routes.auth import login_required, permission_required
 
 MANAGE_REFERENCE_DATA = "manage_reference_data"
@@ -226,4 +226,6 @@ def wardrobe_summary():
 
     if request.args.get("format") == "json":
         return jsonify(rows=rows)
-    return render_template("wardrobe/summary.html", rows=rows)
+    grand_total, parents = group_wardrobe_summary(rows)
+    return render_template("wardrobe/summary.html", rows=rows,
+                           grand_total=grand_total, parents=parents)

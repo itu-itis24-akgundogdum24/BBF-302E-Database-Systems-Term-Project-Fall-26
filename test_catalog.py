@@ -1,4 +1,5 @@
 import unittest
+from decimal import Decimal
 from unittest.mock import MagicMock
 
 from queries.catalog import (
@@ -17,6 +18,7 @@ from queries.catalog import (
     update_brand,
     update_category,
 )
+from queries.wardrobe import NO_SUBCATEGORY, group_wardrobe_summary
 
 
 class CatalogQueryTests(unittest.TestCase):
@@ -133,6 +135,66 @@ class CatalogQueryTests(unittest.TestCase):
     def test_reference_helpers_reject_unrecognized_resource(self):
         with self.assertRaises(ValueError):
             delete_reference_record(self.connection, "season; DROP TABLE brand", 1)
+
+
+def q01_row(parent, sub, brand, flags, count, price):
+    return {
+        "parent_cat": parent, "sub_cat": sub, "brand_name": brand,
+        "parent_cat_is_total": flags[0], "sub_cat_is_total": flags[1],
+        "brand_is_total": flags[2], "item_count": count, "total_price": Decimal(price),
+    }
+
+
+class WardrobeSummaryGroupingTests(unittest.TestCase):
+    ROWS = [
+        q01_row("Accessories", "Bags", "Unbranded", (0, 0, 0), 1, "100.00"),
+        q01_row("Accessories", "Bags", None, (0, 0, 1), 1, "100.00"),
+        q01_row("Accessories", "Watches", "Titan", (0, 0, 0), 1, "900.00"),
+        q01_row("Accessories", "Watches", None, (0, 0, 1), 1, "900.00"),
+        q01_row("Accessories", None, None, (0, 1, 1), 2, "1000.00"),
+        q01_row("Apparel", "Topwear", "Nike", (0, 0, 0), 1, "200.00"),
+        q01_row("Apparel", "Topwear", "Puma", (0, 0, 0), 3, "600.00"),
+        q01_row("Apparel", "Topwear", None, (0, 0, 1), 4, "800.00"),
+        q01_row("Apparel", None, None, (0, 1, 1), 4, "800.00"),
+        # An item filed directly under a top-level category has no subcategory.
+        q01_row("Free Items", None, "Unbranded", (0, 0, 0), 1, "0.00"),
+        q01_row("Free Items", None, None, (0, 0, 1), 1, "0.00"),
+        q01_row("Free Items", None, None, (0, 1, 1), 1, "0.00"),
+        q01_row(None, None, None, (1, 1, 1), 7, "1800.00"),
+    ]
+
+    def test_totals_come_from_the_rollup_rows(self):
+        grand, parents = group_wardrobe_summary(self.ROWS)
+
+        self.assertEqual(grand, {"item_count": 7, "total_price": Decimal("1800.00")})
+        accessories = parents[0]
+        self.assertEqual((accessories["item_count"], accessories["total_price"]),
+                         (2, Decimal("1000.00")))
+        self.assertEqual(accessories["share"], 55.6)
+
+    def test_levels_are_sorted_by_value_highest_first(self):
+        _, parents = group_wardrobe_summary(self.ROWS)
+
+        self.assertEqual([p["name"] for p in parents], ["Accessories", "Apparel", "Free Items"])
+        self.assertEqual([s["name"] for s in parents[0]["subs"]], ["Watches", "Bags"])
+        topwear = parents[1]["subs"][0]
+        self.assertEqual([b["name"] for b in topwear["brands"]], ["Puma", "Nike"])
+        self.assertEqual(topwear["brands"][0]["share"], 75.0)
+
+    def test_top_level_items_get_a_placeholder_subcategory(self):
+        _, parents = group_wardrobe_summary(self.ROWS)
+
+        free = parents[2]
+        self.assertEqual([s["name"] for s in free["subs"]], [NO_SUBCATEGORY])
+        self.assertEqual(free["subs"][0]["brands"][0]["name"], "Unbranded")
+        self.assertEqual(free["share"], 0.0)
+
+    def test_empty_wardrobe_has_no_parents(self):
+        grand, parents = group_wardrobe_summary(
+            [q01_row(None, None, None, (1, 1, 1), 0, "0")])
+
+        self.assertEqual(parents, [])
+        self.assertEqual(grand["item_count"], 0)
 
 
 if __name__ == "__main__":

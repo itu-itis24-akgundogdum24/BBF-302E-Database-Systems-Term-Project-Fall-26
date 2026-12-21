@@ -2,19 +2,108 @@
 {% block title %}Wardrobe summary{% endblock %}
 {% block head %}
 <style>
-  table { width: 100%; border-collapse: collapse; background: #fff; }
-  th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; }
-  th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  tr.category_subtotal, tr.parent_subtotal { font-weight: 600; background: #f9fafb; }
-  tr.grand_total { font-weight: 700; background: var(--accent-soft); }
+  .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 16px 0 22px; }
+  .totals .card { padding: 14px 16px; }
+  .totals .value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .totals .label { color: var(--muted); font-size: 13px; }
+
+  .parent { margin-bottom: 18px; overflow: hidden; border-top: 4px solid var(--tone); }
+  .parent-head { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
+                 padding: 14px 16px 10px; background: var(--tone-soft); }
+  .parent-head h2 { margin: 0; font-size: 19px; color: var(--tone); }
+  .parent-head .meta { color: var(--muted); font-size: 14px; }
+  .parent-head .meta b { color: var(--ink); }
+  .meter { display: block; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .meter span { display: block; height: 100%; background: var(--tone); }
+  .parent-head .meter { flex-basis: 100%; }
+
+  details.subcat { border-top: 1px solid var(--line); }
+  details.subcat > summary { display: grid; grid-template-columns: 1fr 90px 130px 110px; gap: 12px;
+                          align-items: center; padding: 10px 16px; cursor: pointer; list-style: none; }
+  details.subcat > summary::-webkit-details-marker { display: none; }
+  details.subcat > summary .sub-name::before { content: "\25B8  "; color: var(--tone); }
+  details.subcat[open] > summary .sub-name::before { content: "\25BE  "; }
+  details.subcat > summary:hover { background: var(--bg); }
+  .sub-name { font-weight: 600; padding-left: 4px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .muted-small { color: var(--muted); font-size: 12px; }
+
+  table.brands { width: 100%; border-collapse: collapse; margin: 0 0 8px; }
+  table.brands th, table.brands td { padding: 6px 16px; border-top: 1px solid var(--line); font-size: 14px; }
+  table.brands th { color: var(--muted); font-size: 12px; text-transform: uppercase; text-align: left; background: var(--bg); }
+  table.brands th.num { text-align: right; }
+  table.brands td:first-child, table.brands th:first-child { padding-left: 32px; }
+
+  .tone-0 { --tone: #1d4ed8; --tone-soft: #eff4ff; }
+  .tone-1 { --tone: #7c3aed; --tone-soft: #f5f0ff; }
+  .tone-2 { --tone: #047857; --tone-soft: #ecfdf5; }
+  .tone-3 { --tone: #b45309; --tone-soft: #fffaeb; }
+  .tone-4 { --tone: #be123c; --tone-soft: #fff1f3; }
+
+  details.raw { margin-top: 26px; }
+  details.raw > summary { cursor: pointer; color: var(--muted); }
+  table.rollup { width: 100%; border-collapse: collapse; background: #fff; margin-top: 10px; }
+  table.rollup th, table.rollup td { padding: 7px 12px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
+  table.rollup th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+  table.rollup .num { text-align: right; }
+  table.rollup tr.category_subtotal, table.rollup tr.parent_subtotal { font-weight: 600; background: #f9fafb; }
+  table.rollup tr.grand_total { font-weight: 700; background: var(--accent-soft); }
 </style>
 {% endblock %}
 {% block content %}
+{% macro money(value) %}{{ '{:,.2f}'.format(value) }}{% endmacro %}
 <h1>Wardrobe summary</h1>
-<p class="sub">Q-01 groups your clothing by category hierarchy and brand, with category subtotals and a grand total.</p>
-<div class="card" style="overflow-x:auto">
-  <table>
+<p class="sub">How many items you own and what they are worth, broken down by
+  category &rarr; subcategory &rarr; brand. Open a subcategory to see its brands.
+  Everything is sorted by total value, highest first.</p>
+
+{% if parents %}
+<div class="totals">
+  <div class="card"><div class="value">{{ '{:,}'.format(grand_total.item_count) }}</div><div class="label">item{{ '' if grand_total.item_count == 1 else 's' }} in your wardrobe</div></div>
+  <div class="card"><div class="value">{{ money(grand_total.total_price) }}</div><div class="label">total purchase value</div></div>
+  <div class="card"><div class="value">{{ parents|length }}</div><div class="label">main categories</div></div>
+  <div class="card"><div class="value">{{ parents|map(attribute='subs')|map('length')|sum }}</div><div class="label">subcategories</div></div>
+</div>
+
+{% for parent in parents %}
+<section class="card parent tone-{{ loop.index0 % 5 }}">
+  <div class="parent-head">
+    <h2>{{ parent.name }}</h2>
+    <span class="meta"><b>{{ parent.item_count }}</b> item{{ '' if parent.item_count == 1 else 's' }}</span>
+    <span class="meta">value <b>{{ money(parent.total_price) }}</b></span>
+    <span class="meta"><b>{{ parent.share }}%</b> of your wardrobe value</span>
+    <div class="meter" title="{{ parent.share }}%"><span style="width: {{ parent.share }}%"></span></div>
+  </div>
+  {% for sub in parent.subs %}
+  <details class="subcat">
+    <summary>
+      <span class="sub-name">{{ sub.name }} <span class="muted-small">&middot; {{ sub.brands|length }} brand{{ '' if sub.brands|length == 1 else 's' }}</span></span>
+      <span class="num">{{ sub.item_count }} item{{ '' if sub.item_count == 1 else 's' }}</span>
+      <span class="num">{{ money(sub.total_price) }}</span>
+      <span class="meter" title="{{ sub.share }}% of {{ parent.name }}"><span style="width: {{ sub.share }}%"></span></span>
+    </summary>
+    <table class="brands">
+      <tr><th>Brand</th><th class="num">Items</th><th class="num">Total value</th><th class="num">Share of {{ sub.name }}</th></tr>
+      {% for brand in sub.brands %}
+      <tr>
+        <td>{{ brand.name }}</td>
+        <td class="num">{{ brand.item_count }}</td>
+        <td class="num">{{ money(brand.total_price) }}</td>
+        <td class="num">{{ brand.share }}%</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </details>
+  {% endfor %}
+</section>
+{% endfor %}
+
+<details class="raw">
+  <summary>Show the raw query result ({{ rows|length }} rows from <code>GROUP BY ROLLUP</code>)</summary>
+  <p class="muted-small">Each row is one grouping level. Detail rows are one brand within one subcategory;
+    the subtotal rows and the grand total are added by ROLLUP and marked with the GROUPING() flags.</p>
+  <div class="card" style="overflow-x:auto">
+  <table class="rollup">
     <thead>
       <tr><th>Row type</th><th>Parent category</th><th>Subcategory</th><th>Brand</th>
           <th class="num">Items</th><th class="num">Total value</th></tr>
@@ -25,19 +114,24 @@
         <td>
           {% if row.row_type == 'grand_total' %}Grand total
           {% elif row.row_type == 'parent_subtotal' %}Parent category subtotal
-          {% elif row.row_type == 'category_subtotal' %}Category subtotal
+          {% elif row.row_type == 'category_subtotal' %}Subcategory subtotal
           {% else %}Detail{% endif %}
         </td>
         <td>{{ row.parent_cat or '—' }}</td>
         <td>{{ row.sub_cat or '—' }}</td>
         <td>{{ row.brand_name or '—' }}</td>
         <td class="num">{{ row.item_count }}</td>
-        <td class="num">{{ '%.2f'|format(row.total_price) }}</td>
+        <td class="num">{{ money(row.total_price) }}</td>
       </tr>
-    {% else %}
-      <tr><td colspan="6" class="muted">No wardrobe records yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
+  </div>
+</details>
+{% else %}
+<div class="card" style="padding:18px">
+  <p>Your wardrobe is empty, so there is nothing to summarise yet.</p>
+  {% if has_endpoint('items.create_item') %}<p><a class="btn" href="{{ url_for('items.create_item') }}">Add your first item</a></p>{% endif %}
 </div>
+{% endif %}
 {% endblock %}
