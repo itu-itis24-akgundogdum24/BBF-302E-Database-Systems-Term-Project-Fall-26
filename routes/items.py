@@ -9,14 +9,14 @@ Routes
     GET, POST  /items/<id>/edit          edit an item
     GET, POST  /items/<id>/delete        confirm and delete an item
     GET, POST  /colors                   color palette + usage (Q-08), add a color
-    POST       /colors/<id>/edit         rename / recolor          (moderator)
-    POST       /colors/<id>/active       deactivate / reactivate   (moderator)
-    POST       /colors/<id>/delete       delete an unused color    (admin)
+    POST       /colors/<id>/edit         rename / recolor
+    POST       /colors/<id>/active       deactivate / reactivate
+    POST       /colors/<id>/delete       delete an unused color
 
-Login state: Giray's login stores session["user_id"] and session["role"]
-(the role name). Until that page exists, a developer can put
-DEV_USER_ID=<user id> into .env and run with FLASK_DEBUG=true to act as
-that user. The shortcut is ignored when debug mode is off.
+Access (permission codes from RolePermission, see routes/auth.py)
+    /items...                a logged-in user, own items only
+    /colors...               manage_reference_data   Content Moderator, Admin
+    /colors/<id>/delete      delete_reference_data   Admin
 """
 
 import math
@@ -25,22 +25,22 @@ import re
 import uuid
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from functools import wraps
 
 import psycopg2
 from flask import (
     Blueprint, abort, current_app, flash, g, redirect, render_template,
-    request, session, url_for,
+    request, url_for,
 )
 from psycopg2 import errors as pg_errors
 
 from repositories import clothing_items as item_repo
 from repositories import colors as color_repo
-from repositories import users as user_repo
+from routes.auth import permission_required
 
 items_bp = Blueprint("items", __name__)
 
-MODERATOR_ROLES = {"Content Moderator", "Admin"}
+MANAGE_REFERENCE_DATA = "manage_reference_data"
+DELETE_REFERENCE_DATA = "delete_reference_data"
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 PHOTO_EXTENSIONS = {"jpg": "jpg", "jpeg": "jpg", "png": "png", "webp": "webp"}
 HEX_CODE = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -63,54 +63,17 @@ SORT_LABELS = {
 }
 
 
-# --------------------------------------------------------- login helpers
-def _current_user():
-    """{"user_id", "role"} of the logged-in user, or None."""
-    # routes/auth.py has already loaded and checked the session user.
-    if getattr(g, "user", None) is not None:
-        return g.user
-    if session.get("user_id") is not None:
-        return {"user_id": session["user_id"],
-                "role": session.get("role") or session.get("role_name")}
-
-    dev_user_id = os.getenv("DEV_USER_ID", "").strip()
-    if current_app.debug and dev_user_id.isdigit():
-        user = user_repo.get_user(int(dev_user_id))
-        if user and user["is_active"]:
-            return {"user_id": user["user_id"], "role": user["role_name"]}
-    return None
-
-
+# --------------------------------------------------------- login check
 @items_bp.before_request
 def require_login():
-    """Every page of this blueprint needs a logged-in user (NFR-1)."""
-    g.user = _current_user()
-    if g.user is not None:
+    """Every page of this blueprint needs a logged-in user (NFR-1).
+
+    routes/auth.py has already read the session user into g.user.
+    """
+    if g.get("user") is not None:
         return None
-    for endpoint in ("auth.login", "login"):
-        if endpoint in current_app.view_functions:
-            next_url = request.full_path if request.query_string else request.path
-            return redirect(url_for(endpoint, next=next_url))
-    abort(401)
-
-
-def moderator_required(view):
-    @wraps(view)
-    def wrapper(*args, **kwargs):
-        if g.user["role"] not in MODERATOR_ROLES:
-            abort(403)
-        return view(*args, **kwargs)
-    return wrapper
-
-
-@items_bp.context_processor
-def inject_user():
-    user = getattr(g, "user", None)
-    return {
-        "current_user": user,
-        "is_moderator": bool(user and user["role"] in MODERATOR_ROLES),
-        "is_admin": bool(user and user["role"] == "Admin"),
-    }
+    next_url = request.full_path if request.query_string else request.path
+    return redirect(url_for("auth.login", next=next_url))
 
 
 # --------------------------------------------------------- error pages
@@ -418,7 +381,7 @@ def _render_palette(errors=None, new_color=None, status=200):
 
 
 @items_bp.route("/colors", methods=["GET", "POST"])
-@moderator_required
+@permission_required(MANAGE_REFERENCE_DATA)
 def color_palette():
     """Shared color palette with usage statistics (FR-8, Q-08)."""
     if request.method == "GET":
@@ -438,7 +401,7 @@ def color_palette():
 
 
 @items_bp.post("/colors/<int:color_id>/edit")
-@moderator_required
+@permission_required(MANAGE_REFERENCE_DATA)
 def edit_color(color_id):
     name, hex_code, errors = _parse_color_form(request.form)
     if errors:
@@ -454,7 +417,7 @@ def edit_color(color_id):
 
 
 @items_bp.post("/colors/<int:color_id>/active")
-@moderator_required
+@permission_required(MANAGE_REFERENCE_DATA)
 def set_color_active(color_id):
     is_active = request.form.get("is_active") == "1"
     if not color_repo.set_color_active(color_id, is_active):
@@ -465,10 +428,8 @@ def set_color_active(color_id):
 
 
 @items_bp.post("/colors/<int:color_id>/delete")
-@moderator_required
+@permission_required(DELETE_REFERENCE_DATA)
 def delete_color(color_id):
-    if g.user["role"] != "Admin":
-        abort(403, "Only an Admin can delete colors.")
     color = color_repo.get_color(color_id)
     if color is None:
         abort(404, "This color does not exist.")
