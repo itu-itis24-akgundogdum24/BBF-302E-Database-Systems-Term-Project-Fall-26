@@ -39,7 +39,7 @@
     </div>
     <div class="field {{ 'has-error' if errors.plan_date }}">
       <label for="plan_date">Date</label>
-      <input type="date" id="plan_date" name="plan_date" required
+      <input type="date" id="plan_date" name="plan_date" required min="{{ today.isoformat() }}"
              value="{{ form.get('plan_date') or today.isoformat() }}">
       {% if errors.plan_date %}<div class="error-text">{{ errors.plan_date }}</div>{% endif %}
     </div>

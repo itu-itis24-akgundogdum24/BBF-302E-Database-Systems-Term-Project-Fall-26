@@ -272,6 +272,10 @@ demoted, deactivated or deleted (checked inside the transaction with
 | `crud/mehmet_akgundogdu_crud.sql`, `queries/q05_wear_stats.sql`, `queries/q06_unworn_items.sql` | The same statements with example values, runnable in `psql` |
 | `scripts/verify_plan_wearlog_m3.py`, `test_plans.py` | Constraint evidence (rolled back) and route tests |
 
+A plan can only be created for, or moved to, today or a later day
+(`routes/plans.py`, HTTP 422 otherwise); an open plan whose day has passed
+can still be edited on its own date, marked as worn, cancelled or deleted.
+
 Marking a plan as worn runs in one transaction: the plan becomes `worn`, then
 one WearLog row per outfit item is inserted with `ON CONFLICT (item_id,
 worn_date) DO NOTHING`. Deleting a plan or an outfit keeps the wear records

@@ -32,6 +32,7 @@ from routes.auth import login_required
 plans_bp = Blueprint("plans", __name__)
 
 MAX_NOTE_LENGTH = 255  # OutfitPlan.note is VARCHAR(255)
+CALENDAR_YEARS = range(1900, 2101)  # dates outside these years are typing errors
 
 
 # ------------------------------------------------------------ small helpers
@@ -44,17 +45,15 @@ def _to_int(value):
 
 def _to_date(value):
     try:
-        return date.fromisoformat((value or "").strip())
+        day = date.fromisoformat((value or "").strip())
     except ValueError:
         return None
+    return day if day.year in CALENDAR_YEARS else None
 
 
 def _month_start(text):
     """First day of the month named by 'YYYY-MM' (this month if invalid)."""
-    try:
-        return date.fromisoformat(f"{text}-01")
-    except (TypeError, ValueError):
-        return date.today().replace(day=1)
+    return _to_date(f"{text}-01") or date.today().replace(day=1)
 
 
 def _shift_month(first_day, months):
@@ -84,8 +83,13 @@ def _check_message(error):
     return "The database rejected these values."
 
 
-def _validate_plan_form(form):
-    """(values, errors) for the add / edit plan form."""
+def _validate_plan_form(form, current_date=None):
+    """(values, errors) for the add / edit plan form.
+
+    A plan is for today or a later day. ``current_date`` is the date of the
+    plan being edited: an open plan whose day has passed may keep that date,
+    so its outfit or note can still be corrected.
+    """
     values = {
         "outfit_id": _to_int(form.get("outfit_id")),
         "plan_date": _to_date(form.get("plan_date")),
@@ -96,6 +100,9 @@ def _validate_plan_form(form):
         errors["outfit_id"] = "Choose an outfit."
     if values["plan_date"] is None:
         errors["plan_date"] = "Enter a valid date."
+    elif values["plan_date"] < date.today() and values["plan_date"] != current_date:
+        errors["plan_date"] = ("An outfit cannot be planned for a past date. Use "
+                               "\"Record wearing one item\" for clothes you already wore.")
     if values["note"] and len(values["note"]) > MAX_NOTE_LENGTH:
         errors["note"] = f"The note can have at most {MAX_NOTE_LENGTH} characters."
     return values, errors
@@ -174,7 +181,7 @@ def edit_plan(plan_id):
             "note": plan["note"] or ""}
     if request.method == "POST":
         form = request.form
-        values, errors = _validate_plan_form(request.form)
+        values, errors = _validate_plan_form(request.form, plan["plan_date"])
         if not errors:
             try:
                 updated = plan_repo.update_plan(
@@ -188,6 +195,7 @@ def edit_plan(plan_id):
                 return redirect(url_for(
                     "plans.calendar_page", month=_month_key(values["plan_date"])))
     return render_template("plans/edit.html", plan=plan, form=form, errors=errors,
+                           min_date=min(plan["plan_date"], date.today()),
                            outfits=plan_repo.list_outfits(user_id)), (422 if errors else 200)
 
 

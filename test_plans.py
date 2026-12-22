@@ -86,6 +86,14 @@ class CalendarPageTests(PlansTestCase):
         first_day = list_plans.call_args.args[1]
         self.assertEqual(first_day, TODAY.replace(day=1))
 
+    def test_month_outside_the_calendar_falls_back_to_this_month(self, list_plans, *mocks):
+        list_plans.return_value = []
+        self.login()
+        for month in ("0001-01", "9999-12"):
+            response = self.client.get(f"/calendar?month={month}")
+            self.assertEqual(response.status_code, 200, month)
+            self.assertEqual(list_plans.call_args.args[1], TODAY.replace(day=1))
+
     def test_future_plan_has_no_mark_as_worn_button(self, list_plans, *mocks):
         list_plans.return_value = [make_plan(plan_date=TODAY + timedelta(days=3))]
         self.login()
@@ -114,10 +122,24 @@ class CreatePlanTests(PlansTestCase):
     @patch("routes.plans.plan_repo.create_plan")
     def test_invalid_date_is_422_and_nothing_is_saved(self, create_plan, *mocks):
         self.login()
-        response = self.post(plan_date="not-a-date")
-        self.assertEqual(response.status_code, 422)
-        self.assertIn("Enter a valid date", response.get_data(as_text=True))
+        for text in ("not-a-date", "9999-12-31"):
+            response = self.post(plan_date=text)
+            self.assertEqual(response.status_code, 422, text)
+            self.assertIn("Enter a valid date", response.get_data(as_text=True))
         create_plan.assert_not_called()
+
+    @patch("routes.plans.plan_repo.create_plan")
+    def test_past_date_is_422_and_nothing_is_saved(self, create_plan, *mocks):
+        self.login()
+        response = self.post(plan_date=(TODAY - timedelta(days=1)).isoformat())
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("cannot be planned for a past date", response.get_data(as_text=True))
+        create_plan.assert_not_called()
+
+    def test_date_picker_starts_today(self, *mocks):
+        self.login()
+        text = self.client.get("/calendar").get_data(as_text=True)
+        self.assertIn(f'name="plan_date" required min="{TODAY.isoformat()}"', text)
 
     @patch("routes.plans.plan_repo.create_plan")
     def test_missing_outfit_is_422(self, create_plan, *mocks):
@@ -196,6 +218,28 @@ class PlanActionTests(PlansTestCase):
             "outfit_id": "1", "plan_date": TODAY.isoformat()})
         self.assertEqual(response.status_code, 302)
         update_plan.assert_not_called()
+
+    @patch("routes.plans.plan_repo.list_outfits", return_value=OUTFITS)
+    @patch("routes.plans.plan_repo.get_plan", return_value=make_plan())
+    @patch("routes.plans.plan_repo.update_plan")
+    def test_plan_cannot_be_moved_to_a_past_date(self, update_plan, get_plan, list_outfits):
+        self.login()
+        response = self.client.post("/calendar/plans/5/edit", data={
+            "outfit_id": "1", "plan_date": (TODAY - timedelta(days=1)).isoformat()})
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("cannot be planned for a past date", response.get_data(as_text=True))
+        update_plan.assert_not_called()
+
+    @patch("routes.plans.plan_repo.get_plan",
+           return_value=make_plan(plan_date=TODAY - timedelta(days=4)))
+    @patch("routes.plans.plan_repo.update_plan", return_value=5)
+    def test_open_past_plan_may_keep_its_date(self, update_plan, get_plan):
+        self.login()
+        past = TODAY - timedelta(days=4)
+        response = self.client.post("/calendar/plans/5/edit", data={
+            "outfit_id": "2", "plan_date": past.isoformat(), "note": "Fixed"})
+        self.assertEqual(response.status_code, 302)
+        update_plan.assert_called_once_with(3, 5, 2, past, "Fixed")
 
 
 @patch("routes.plans.plan_repo.list_recent_wears", return_value=[])
