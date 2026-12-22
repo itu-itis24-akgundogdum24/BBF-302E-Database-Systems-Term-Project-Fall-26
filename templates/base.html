@@ -101,7 +101,7 @@
           <a href="{{ url_for('catalog.catalog_index') }}"
              class="{{ 'on' if request.endpoint == 'catalog.catalog_index' }}">Reference data</a>
           {% endif %}
-          {% if is_moderator and has_endpoint('items.color_palette') %}
+          {% if has_permission('manage_reference_data') and has_endpoint('items.color_palette') %}
           <a href="{{ url_for('items.color_palette') }}"
              class="{{ 'on' if request.endpoint == 'items.color_palette' }}">Color palette</a>
           {% endif %}

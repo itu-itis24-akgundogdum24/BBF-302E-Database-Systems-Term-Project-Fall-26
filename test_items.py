@@ -30,6 +30,11 @@ VALID_FORM = {
     "season_id": "3", "occasion_id": "1", "size": "M",
     "purchase_date": "2026-01-10", "price": "199,90",
 }
+REGISTERED = ["manage_own_wardrobe"]
+MODERATOR = REGISTERED + ["moderate_outfits", "manage_reference_data"]
+ADMIN = MODERATOR + ["delete_reference_data", "manage_users", "assign_roles",
+                     "view_statistics"]
+PERMISSIONS = {"Registered User": REGISTERED, "Content Moderator": MODERATOR, "Admin": ADMIN}
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
@@ -50,7 +55,7 @@ def make_item(**overrides):
 
 class PagesTestCase(unittest.TestCase):
     def setUp(self):
-        env = patch.dict(os.environ, {"DEV_USER_ID": "", "DATABASE_URL": ""})
+        env = patch.dict(os.environ, {"DATABASE_URL": ""})
         env.start()
         self.addCleanup(env.stop)
 
@@ -61,7 +66,15 @@ class PagesTestCase(unittest.TestCase):
         self.app.static_folder = static_dir.name
         self.client = self.app.test_client()
 
-    def login(self, user_id=3, role="Registered User"):
+        user_patch = patch("routes.auth.user_repo.get_session_user", return_value=None)
+        self.get_session_user = user_patch.start()
+        self.addCleanup(user_patch.stop)
+
+    def login(self, user_id=3, role="Registered User", permissions=None):
+        self.get_session_user.return_value = {
+            "user_id": user_id, "username": "tester", "role_name": role, "is_active": True,
+            "permissions": PERMISSIONS[role] if permissions is None else permissions,
+        }
         with self.client.session_transaction() as session:
             session["user_id"] = user_id
             session["role"] = role
@@ -258,9 +271,24 @@ class ColorPaletteTests(PagesTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("is still used by clothing items", response.get_data(as_text=True))
 
-    def test_moderator_cannot_delete_colors(self):
+    @patch("routes.items.color_repo.delete_color")
+    def test_moderator_cannot_delete_colors(self, delete_color):
         self.login(role="Content Moderator")
         self.assertEqual(self.client.post("/colors/1/delete").status_code, 403)
+        delete_color.assert_not_called()
+
+    @patch("routes.items.color_repo.list_color_usage")
+    def test_access_follows_permissions_not_role_names(self, list_color_usage):
+        list_color_usage.return_value = self.COLORS
+        self.login(role="Content Moderator", permissions=REGISTERED)
+        self.assertEqual(self.client.get("/colors").status_code, 403)
+
+        self.login(role="Registered User",
+                   permissions=REGISTERED + ["manage_reference_data", "delete_reference_data"])
+        response = self.client.get("/colors")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b">Delete<", response.data)
+        self.assertIn(b">Color palette</a>", response.data)
 
 
 class KaggleStylesTests(unittest.TestCase):
