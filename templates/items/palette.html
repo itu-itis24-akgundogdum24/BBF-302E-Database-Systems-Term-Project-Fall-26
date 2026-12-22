@@ -102,7 +102,7 @@
               <input type="hidden" name="is_active" value="{{ '0' if color.is_active else '1' }}">
               <button class="btn small" type="submit">{{ 'Deactivate' if color.is_active else 'Activate' }}</button>
             </form>
-            {% if is_admin and color.item_count == 0 %}
+            {% if has_permission('delete_reference_data') and color.item_count == 0 %}
             <form method="post" action="{{ url_for('items.delete_color', color_id=color.color_id) }}"
                   onsubmit='return confirm({{ ("Delete " ~ color.name ~ " permanently?")|tojson }});'>{{ csrf_field() }}
               <button class="btn small danger" type="submit">Delete</button>
